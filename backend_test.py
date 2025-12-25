@@ -1,0 +1,397 @@
+#!/usr/bin/env python3
+
+import requests
+import sys
+import json
+from datetime import datetime, timedelta
+
+class HSO_API_Tester:
+    def __init__(self, base_url="https://hso-portal.preview.emergentagent.com"):
+        self.base_url = base_url
+        self.tokens = {}
+        self.user_ids = {}
+        self.tests_run = 0
+        self.tests_passed = 0
+        self.failed_tests = []
+
+    def log_test(self, name, success, details=""):
+        """Log test results"""
+        self.tests_run += 1
+        if success:
+            self.tests_passed += 1
+            print(f"✅ {name}")
+        else:
+            print(f"❌ {name} - {details}")
+            self.failed_tests.append({"test": name, "error": details})
+
+    def test_api_endpoint(self, method, endpoint, expected_status, data=None, headers=None, description=""):
+        """Generic API test method"""
+        url = f"{self.base_url}/api/{endpoint}"
+        
+        try:
+            if method == 'GET':
+                response = requests.get(url, headers=headers, timeout=10)
+            elif method == 'POST':
+                response = requests.post(url, json=data, headers=headers, timeout=10)
+            elif method == 'PATCH':
+                response = requests.patch(url, json=data, headers=headers, timeout=10)
+            else:
+                self.log_test(f"{method} {endpoint}", False, f"Unsupported method: {method}")
+                return False, {}
+
+            success = response.status_code == expected_status
+            
+            if success:
+                try:
+                    return True, response.json()
+                except:
+                    return True, {}
+            else:
+                error_msg = f"Expected {expected_status}, got {response.status_code}"
+                if response.text:
+                    try:
+                        error_detail = response.json().get('detail', response.text[:100])
+                        error_msg += f" - {error_detail}"
+                    except:
+                        error_msg += f" - {response.text[:100]}"
+                
+                self.log_test(f"{method} {endpoint} ({description})", False, error_msg)
+                return False, {}
+
+        except requests.exceptions.RequestException as e:
+            self.log_test(f"{method} {endpoint} ({description})", False, f"Request failed: {str(e)}")
+            return False, {}
+
+    def test_seed_data(self):
+        """Test seeding demo data"""
+        print("\n🌱 Testing seed data creation...")
+        success, response = self.test_api_endpoint(
+            'POST', 'seed', 200, 
+            description="Create demo users"
+        )
+        
+        if success:
+            self.log_test("Seed data creation", True)
+            return True
+        else:
+            # Try to continue even if seed fails (data might already exist)
+            print("⚠️  Seed data might already exist, continuing with tests...")
+            return True
+
+    def test_authentication(self):
+        """Test authentication for all user roles"""
+        print("\n🔐 Testing authentication...")
+        
+        test_users = [
+            {"username": "hso1", "password": "hso123", "role": "hso"},
+            {"username": "pod1", "password": "pod123", "role": "pod"},
+            {"username": "supervisor1", "password": "super123", "role": "supervisor"},
+            {"username": "manager1", "password": "manager123", "role": "manager"}
+        ]
+        
+        for user in test_users:
+            success, response = self.test_api_endpoint(
+                'POST', 'auth/login', 200,
+                data={"username": user["username"], "password": user["password"]},
+                description=f"Login as {user['role']}"
+            )
+            
+            if success and 'access_token' in response:
+                self.tokens[user["role"]] = response['access_token']
+                self.user_ids[user["role"]] = response['user']['id']
+                self.log_test(f"Login as {user['role']}", True)
+            else:
+                self.log_test(f"Login as {user['role']}", False, "No access token received")
+                return False
+        
+        return len(self.tokens) == 4
+
+    def get_auth_header(self, role):
+        """Get authorization header for a role"""
+        if role in self.tokens:
+            return {'Authorization': f'Bearer {self.tokens[role]}', 'Content-Type': 'application/json'}
+        return {'Content-Type': 'application/json'}
+
+    def test_user_profile(self):
+        """Test getting user profile"""
+        print("\n👤 Testing user profiles...")
+        
+        for role in ['hso', 'pod', 'supervisor', 'manager']:
+            success, response = self.test_api_endpoint(
+                'GET', 'auth/me', 200,
+                headers=self.get_auth_header(role),
+                description=f"Get {role} profile"
+            )
+            
+            if success and response.get('role') == role:
+                self.log_test(f"Get {role} profile", True)
+            else:
+                self.log_test(f"Get {role} profile", False, "Invalid profile data")
+
+    def test_survey_operations(self):
+        """Test health survey CRUD operations"""
+        print("\n📋 Testing survey operations...")
+        
+        # Test survey creation as HSO
+        survey_data = {
+            "name": "Test Patient",
+            "phone": "9876543210",
+            "age": 35,
+            "blood_pressure": "120/80",
+            "heart_rate": 72,
+            "weight": 65.5,
+            "height": 170.0,
+            "notes": "Test survey for API testing"
+        }
+        
+        success, response = self.test_api_endpoint(
+            'POST', 'surveys', 201,
+            data=survey_data,
+            headers=self.get_auth_header('hso'),
+            description="Create survey as HSO"
+        )
+        
+        if success:
+            survey_id = response.get('id')
+            self.log_test("Create survey as HSO", True)
+            
+            # Test getting surveys
+            success, surveys = self.test_api_endpoint(
+                'GET', 'surveys', 200,
+                headers=self.get_auth_header('hso'),
+                description="Get surveys as HSO"
+            )
+            
+            if success and len(surveys) > 0:
+                self.log_test("Get surveys as HSO", True)
+            else:
+                self.log_test("Get surveys as HSO", False, "No surveys returned")
+        else:
+            self.log_test("Create survey as HSO", False, "Survey creation failed")
+
+    def test_booking_operations(self):
+        """Test booking CRUD operations"""
+        print("\n📅 Testing booking operations...")
+        
+        # Test booking creation as HSO
+        booking_data = {
+            "booking_type": "blood_test",
+            "customer_name": "Test Customer",
+            "phone": "9876543211",
+            "booking_date": (datetime.now() + timedelta(days=1)).strftime("%Y-%m-%d")
+        }
+        
+        success, response = self.test_api_endpoint(
+            'POST', 'bookings', 201,
+            data=booking_data,
+            headers=self.get_auth_header('hso'),
+            description="Create booking as HSO"
+        )
+        
+        if success:
+            booking_id = response.get('id')
+            self.log_test("Create booking as HSO", True)
+            
+            # Test booking status update
+            success, updated_booking = self.test_api_endpoint(
+                'PATCH', f'bookings/{booking_id}', 200,
+                data={"status": "sample_collected"},
+                headers=self.get_auth_header('hso'),
+                description="Update booking status"
+            )
+            
+            if success and updated_booking.get('status') == 'sample_collected':
+                self.log_test("Update booking status", True)
+                
+                # Test final status update
+                success, final_booking = self.test_api_endpoint(
+                    'PATCH', f'bookings/{booking_id}', 200,
+                    data={"status": "report_ready"},
+                    headers=self.get_auth_header('hso'),
+                    description="Final booking status update"
+                )
+                
+                if success and final_booking.get('status') == 'report_ready':
+                    self.log_test("Final booking status update", True)
+                else:
+                    self.log_test("Final booking status update", False, "Status not updated correctly")
+            else:
+                self.log_test("Update booking status", False, "Status not updated")
+            
+            # Test getting bookings
+            success, bookings = self.test_api_endpoint(
+                'GET', 'bookings', 200,
+                headers=self.get_auth_header('hso'),
+                description="Get bookings as HSO"
+            )
+            
+            if success and len(bookings) > 0:
+                self.log_test("Get bookings as HSO", True)
+            else:
+                self.log_test("Get bookings as HSO", False, "No bookings returned")
+        else:
+            self.log_test("Create booking as HSO", False, "Booking creation failed")
+
+    def test_points_system(self):
+        """Test points system (should be hidden from HSO)"""
+        print("\n🎯 Testing points system...")
+        
+        # HSO should NOT be able to access points
+        success, response = self.test_api_endpoint(
+            'GET', 'points/summary', 403,
+            headers=self.get_auth_header('hso'),
+            description="HSO access to points (should fail)"
+        )
+        
+        if success:  # Success here means we got 403 as expected
+            self.log_test("HSO points access restriction", True)
+        else:
+            self.log_test("HSO points access restriction", False, "HSO can access points (security issue)")
+        
+        # POD should be able to access points
+        success, response = self.test_api_endpoint(
+            'GET', 'points/summary', 200,
+            headers=self.get_auth_header('pod'),
+            description="POD access to points"
+        )
+        
+        if success:
+            self.log_test("POD points access", True)
+        else:
+            self.log_test("POD points access", False, "POD cannot access points")
+        
+        # Supervisor should be able to access points
+        success, response = self.test_api_endpoint(
+            'GET', 'points/summary', 200,
+            headers=self.get_auth_header('supervisor'),
+            description="Supervisor access to points"
+        )
+        
+        if success:
+            self.log_test("Supervisor points access", True)
+        else:
+            self.log_test("Supervisor points access", False, "Supervisor cannot access points")
+
+    def test_dashboard_stats(self):
+        """Test dashboard statistics"""
+        print("\n📊 Testing dashboard statistics...")
+        
+        for role in ['hso', 'pod', 'supervisor', 'manager']:
+            success, response = self.test_api_endpoint(
+                'GET', 'dashboard/stats', 200,
+                headers=self.get_auth_header(role),
+                description=f"Get dashboard stats as {role}"
+            )
+            
+            if success and 'today' in response and 'monthly' in response:
+                self.log_test(f"Dashboard stats for {role}", True)
+            else:
+                self.log_test(f"Dashboard stats for {role}", False, "Invalid stats structure")
+
+    def test_user_management(self):
+        """Test user management operations"""
+        print("\n👥 Testing user management...")
+        
+        # Only supervisor and manager should access user management
+        for role in ['supervisor', 'manager']:
+            success, response = self.test_api_endpoint(
+                'GET', 'users', 200,
+                headers=self.get_auth_header(role),
+                description=f"Get users as {role}"
+            )
+            
+            if success:
+                self.log_test(f"User management access for {role}", True)
+            else:
+                self.log_test(f"User management access for {role}", False, "Cannot access user management")
+        
+        # HSO should NOT access user management
+        success, response = self.test_api_endpoint(
+            'GET', 'users', 403,
+            headers=self.get_auth_header('hso'),
+            description="HSO access to user management (should fail)"
+        )
+        
+        if success:  # Success means we got 403 as expected
+            self.log_test("HSO user management restriction", True)
+        else:
+            self.log_test("HSO user management restriction", False, "HSO can access user management")
+
+    def test_reports_export(self):
+        """Test reports export functionality"""
+        print("\n📄 Testing reports export...")
+        
+        # Only supervisor and manager should access reports
+        for role in ['supervisor', 'manager']:
+            for report_type in ['surveys', 'bookings', 'points']:
+                success, response = self.test_api_endpoint(
+                    'GET', f'reports/export?report_type={report_type}', 200,
+                    headers=self.get_auth_header(role),
+                    description=f"Export {report_type} report as {role}"
+                )
+                
+                if success:
+                    self.log_test(f"Export {report_type} report as {role}", True)
+                else:
+                    self.log_test(f"Export {report_type} report as {role}", False, "Export failed")
+
+    def test_attendance_tracking(self):
+        """Test attendance tracking"""
+        print("\n⏰ Testing attendance tracking...")
+        
+        for role in ['hso', 'pod', 'supervisor', 'manager']:
+            success, response = self.test_api_endpoint(
+                'GET', 'attendance', 200,
+                headers=self.get_auth_header(role),
+                description=f"Get attendance as {role}"
+            )
+            
+            if success:
+                self.log_test(f"Attendance access for {role}", True)
+            else:
+                self.log_test(f"Attendance access for {role}", False, "Cannot access attendance")
+
+    def run_all_tests(self):
+        """Run all API tests"""
+        print("🚀 Starting HSO Management System API Tests")
+        print(f"🌐 Testing against: {self.base_url}")
+        print("=" * 60)
+        
+        # Test sequence
+        if not self.test_seed_data():
+            print("❌ Seed data creation failed, but continuing...")
+        
+        if not self.test_authentication():
+            print("❌ Authentication failed - cannot continue with other tests")
+            return False
+        
+        self.test_user_profile()
+        self.test_survey_operations()
+        self.test_booking_operations()
+        self.test_points_system()
+        self.test_dashboard_stats()
+        self.test_user_management()
+        self.test_reports_export()
+        self.test_attendance_tracking()
+        
+        # Print summary
+        print("\n" + "=" * 60)
+        print(f"📊 Test Summary: {self.tests_passed}/{self.tests_run} tests passed")
+        
+        if self.failed_tests:
+            print(f"\n❌ Failed Tests ({len(self.failed_tests)}):")
+            for test in self.failed_tests:
+                print(f"  • {test['test']}: {test['error']}")
+        
+        success_rate = (self.tests_passed / self.tests_run) * 100 if self.tests_run > 0 else 0
+        print(f"✅ Success Rate: {success_rate:.1f}%")
+        
+        return success_rate >= 80  # Consider 80%+ as passing
+
+def main():
+    tester = HSO_API_Tester()
+    success = tester.run_all_tests()
+    return 0 if success else 1
+
+if __name__ == "__main__":
+    sys.exit(main())
