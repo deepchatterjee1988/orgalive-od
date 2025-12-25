@@ -333,7 +333,7 @@ async def get_surveys(current_user: dict = Depends(get_current_user)):
     return [HealthSurveyResponse(**s) for s in surveys]
 
 # Booking Routes
-@api_router.post("/bookings", response_model=BookingResponse)
+@api_router.post("/bookings", response_model=BookingResponse, status_code=201)
 async def create_booking(booking: BookingCreate, current_user: dict = Depends(get_current_user)):
     booking_doc = {
         "id": str(uuid.uuid4()),
