@@ -295,7 +295,7 @@ async def get_me(current_user: dict = Depends(get_current_user)):
     )
 
 # Health Survey Routes
-@api_router.post("/surveys", response_model=HealthSurveyResponse)
+@api_router.post("/surveys", response_model=HealthSurveyResponse, status_code=201)
 async def create_survey(survey: HealthSurveyCreate, current_user: dict = Depends(get_current_user)):
     survey_doc = {
         "id": str(uuid.uuid4()),
