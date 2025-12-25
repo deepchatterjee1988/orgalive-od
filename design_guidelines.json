@@ -1,0 +1,167 @@
+{
+  "typography": {
+    "font_family": {
+      "heading": "Manrope, sans-serif",
+      "body": "IBM Plex Sans, sans-serif",
+      "mono": "JetBrains Mono, monospace"
+    },
+    "weights": {
+      "heading": "600",
+      "body": "400",
+      "bold": "700"
+    },
+    "scale": {
+      "h1": "text-4xl md:text-5xl tracking-tight font-semibold",
+      "h2": "text-3xl md:text-4xl tracking-tight font-semibold",
+      "h3": "text-2xl md:text-3xl font-medium",
+      "body_lg": "text-lg leading-relaxed",
+      "body_base": "text-base leading-relaxed",
+      "caption": "text-sm text-muted-foreground tracking-wide uppercase"
+    }
+  },
+  "colors": {
+    "palette": {
+      "primary": {
+        "name": "Deep Forest Green",
+        "hex": "#065F46",
+        "hsl": "166 91% 20%",
+        "usage": "Primary buttons, active states, key text"
+      },
+      "secondary": {
+        "name": "Soft Sage",
+        "hex": "#D1FAE5",
+        "hsl": "166 76% 90%",
+        "usage": "Background accents, secondary buttons"
+      },
+      "accent": {
+        "name": "Medicinal Orange",
+        "hex": "#F97316",
+        "hsl": "24 95% 53%",
+        "usage": "Alerts, pending states, call-to-actions that need urgency"
+      },
+      "background": {
+        "name": "Warm Alabaster",
+        "hex": "#F8FAFC",
+        "hsl": "210 40% 98%",
+        "usage": "Main app background (avoid pure white)"
+      },
+      "surface": {
+        "name": "White",
+        "hex": "#FFFFFF",
+        "hsl": "0 0% 100%",
+        "usage": "Cards, modals, inputs"
+      }
+    },
+    "css_variables_override": {
+      "--background": "210 40% 98%",
+      "--foreground": "166 91% 10%",
+      "--card": "0 0% 100%",
+      "--card-foreground": "166 91% 15%",
+      "--popover": "0 0% 100%",
+      "--popover-foreground": "166 91% 15%",
+      "--primary": "166 91% 20%",
+      "--primary-foreground": "0 0% 100%",
+      "--secondary": "166 76% 90%",
+      "--secondary-foreground": "166 91% 20%",
+      "--muted": "210 40% 96.1%",
+      "--muted-foreground": "215 16% 47%",
+      "--accent": "24 95% 53%",
+      "--accent-foreground": "0 0% 100%",
+      "--destructive": "0 84.2% 60.2%",
+      "--destructive-foreground": "0 0% 98%",
+      "--border": "214 32% 91%",
+      "--input": "214 32% 91%",
+      "--ring": "166 91% 20%",
+      "--radius": "0.75rem"
+    }
+  },
+  "visual_enhancers": {
+    "glassmorphism": {
+      "enabled": true,
+      "classes": "bg-white/80 backdrop-blur-md border border-white/20 shadow-sm"
+    },
+    "gradients": {
+      "enabled": false,
+      "note": "Do NOT use gradients for backgrounds. Use solid colors or subtle noise textures."
+    },
+    "shadows": {
+      "card": "shadow-[0_2px_8px_rgba(6,95,70,0.08)]",
+      "hover": "shadow-[0_8px_24px_rgba(6,95,70,0.12)]"
+    },
+    "borders": {
+      "style": "1px solid",
+      "color": "border-border/60"
+    }
+  },
+  "layout_strategies": {
+    "mobile_hso": {
+      "type": "Stack",
+      "description": "Single column, bottom navigation. Large touch targets (min 44px).",
+      "spacing": "p-4 md:p-6",
+      "card_style": "Rounded-xl, white background, subtle shadow."
+    },
+    "desktop_dashboard": {
+      "type": "Bento Grid",
+      "description": "Sidebar navigation. Grid layout for widgets. Density: High.",
+      "grid_cols": "grid-cols-1 md:grid-cols-3 lg:grid-cols-4",
+      "gap": "gap-6"
+    }
+  },
+  "components": {
+    "buttons": {
+      "primary": "bg-primary text-primary-foreground hover:bg-primary/90 h-11 px-8 rounded-full font-medium transition-transform active:scale-95",
+      "secondary": "bg-secondary text-secondary-foreground hover:bg-secondary/80 h-11 px-8 rounded-full font-medium",
+      "ghost": "hover:bg-accent/10 hover:text-accent h-11 px-6 rounded-full"
+    },
+    "cards": {
+      "base": "bg-card text-card-foreground rounded-xl border shadow-sm p-6",
+      "interactive": "hover:border-primary/50 transition-colors cursor-pointer"
+    },
+    "inputs": {
+      "base": "h-12 rounded-lg border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+    }
+  },
+  "image_urls": {
+    "login_hero": {
+      "url": "https://images.unsplash.com/photo-1755189118414-14c8dacdb082?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Njd8MHwxfHNlYXJjaHwxfHxkb2N0b3IlMjBwb3J0cmFpdCUyMHByb2Zlc3Npb25hbHxlbnwwfHx8fDE3NjY2OTU3MjB8MA&ixlib=rb-4.1.0&q=85",
+      "alt": "Medical team collaboration",
+      "category": "hero"
+    },
+    "avatars": [
+      {
+        "url": "https://images.unsplash.com/photo-1615177393114-bd2917a4f74a?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Njd8MHwxfHNlYXJjaHwyfHxkb2N0b3IlMjBwb3J0cmFpdCUyMHByb2Zlc3Npb25hbHxlbnwwfHx8fDE3NjY2OTU3MjB8MA&ixlib=rb-4.1.0&q=85",
+        "alt": "Male Supervisor",
+        "category": "avatar"
+      },
+      {
+        "url": "https://images.unsplash.com/photo-1612636320854-776180f479d8?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Njd8MHwxfHNlYXJjaHwzfHxkb2N0b3IlMjBwb3J0cmFpdCUyMHByb2Zlc3Npb25hbHxlbnwwfHx8fDE3NjY2OTU3MjB8MA&ixlib=rb-4.1.0&q=85",
+        "alt": "Male Doctor",
+        "category": "avatar"
+      }
+    ],
+    "backgrounds": {
+      "abstract_medical": "https://images.pexels.com/photos/8442638/pexels-photo-8442638.jpeg",
+      "field_context": "https://images.pexels.com/photos/33890698/pexels-photo-33890698.jpeg"
+    }
+  },
+  "instructions_to_main_agent": [
+    "Use 'Manrope' for all headings and 'IBM Plex Sans' for body text. Import them via Google Fonts in index.css.",
+    "Override the CSS variables in 'src/index.css' with the values provided in 'colors.css_variables_override'.",
+    "For the HSO Dashboard (Mobile), use a bottom navigation bar. For Supervisor/Manager (Desktop), use a sidebar.",
+    "Use the 'Bento Grid' layout for dashboard statistics.",
+    "Ensure all interactive elements have 'data-testid' attributes.",
+    "Do NOT use generic 'Inter' font.",
+    "Do NOT use purple or teal for CTAs. Use the defined 'Medicinal Orange' for actions.",
+    "Use 'sonner' for toast notifications.",
+    "Use 'recharts' for any charts (Points summary, Activity summary).",
+    "Create a 'Layout' component that handles the responsive difference between HSO (Mobile) and Supervisor (Desktop)."
+  ],
+  "universal_guidelines": [
+    "Avoid 'AI slop' aesthetic (generic centered layouts, gradients).",
+    "Use generous spacing (p-6, p-8) inside containers.",
+    "Micro-animations are mandatory for hover/active states.",
+    "Dark colors should be solid, not gradients.",
+    "Never use transparent backgrounds for headers/dropdowns without blur.",
+    "Always use named exports for components and default exports for pages."
+  ]
+}
