@@ -29,7 +29,8 @@ const ManagerDashboard = () => {
       setStats(statsRes.data);
     } catch (error) {
       console.error("Error:", error);
-      toast.error("Failed to load dashboard data");
+      // Set safe defaults on error
+      setStats({ team: { supervisors: 0, pods: 0, hsos: 0 }, today: { surveys: 0 }, monthly: { surveys: 0, total_activities: 0 } });
     } finally {
       setLoading(false);
     }
