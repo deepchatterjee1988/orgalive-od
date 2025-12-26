@@ -137,9 +137,8 @@ const PODDashboard = () => {
         )}
 
         {/* Quick Actions */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-3 gap-4">
           <Button size="lg" className="h-auto py-4 rounded-xl flex-col gap-2" onClick={() => navigate("/hso/survey")} data-testid="pod-new-survey"><ClipboardList className="w-5 h-5" /><span className="text-sm">New Survey</span></Button>
-          <Button size="lg" variant="secondary" className="h-auto py-4 rounded-xl border-2 border-primary/20 flex-col gap-2" onClick={() => navigate("/hso/booking")} data-testid="pod-new-booking"><Calendar className="w-5 h-5 text-primary" /><span className="text-sm text-primary">New Booking</span></Button>
           <Button variant="outline" className="h-auto py-4 rounded-xl flex-col gap-2" onClick={() => navigate("/training")} data-testid="pod-training"><Video className="w-5 h-5" /><span className="text-sm">Training</span></Button>
           <Button variant="outline" className="h-auto py-4 rounded-xl flex-col gap-2" onClick={() => navigate("/performers")} data-testid="pod-performers"><Award className="w-5 h-5" /><span className="text-sm">Performers</span></Button>
         </div>

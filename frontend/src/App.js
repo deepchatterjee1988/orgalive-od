@@ -84,9 +84,9 @@ function App() {
           {/* HSO Routes */}
           <Route path="/hso" element={<ProtectedRoute allowedRoles={["hso"]}><HSODashboard /></ProtectedRoute>} />
           <Route path="/hso/survey" element={<ProtectedRoute allowedRoles={["hso", "pod"]}><SurveyForm /></ProtectedRoute>} />
-          <Route path="/hso/booking" element={<ProtectedRoute allowedRoles={["hso", "pod"]}><BookingForm /></ProtectedRoute>} />
+          {/* Booking route hidden */}
           <Route path="/hso/my-surveys" element={<ProtectedRoute allowedRoles={["hso", "pod"]}><MySurveys /></ProtectedRoute>} />
-          <Route path="/hso/my-bookings" element={<ProtectedRoute allowedRoles={["hso", "pod"]}><MyBookings /></ProtectedRoute>} />
+          {/* MyBookings route hidden */}
           <Route path="/hso/follow-ups" element={<ProtectedRoute allowedRoles={["hso", "pod", "supervisor", "super_admin"]}><FollowUps /></ProtectedRoute>} />
           
           {/* POD Routes */}

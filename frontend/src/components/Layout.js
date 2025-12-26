@@ -23,15 +23,15 @@ const Layout = ({ children, title }) => {
         return [
           { icon: Home, label: "Dashboard", path: "/hso" },
           { icon: ClipboardList, label: "Survey", path: "/hso/survey" },
-          { icon: Calendar, label: "Booking", path: "/hso/booking" },
           { icon: CalendarCheck, label: "Follow-ups", path: "/hso/follow-ups" },
+          { icon: FileText, label: "My Work", path: "/hso/my-surveys" },
         ];
       case "pod":
         return [
           { icon: Home, label: "Dashboard", path: "/pod" },
           { icon: ClipboardList, label: "Survey", path: "/hso/survey" },
-          { icon: Calendar, label: "Booking", path: "/hso/booking" },
           { icon: CalendarCheck, label: "Follow-ups", path: "/hso/follow-ups" },
+          { icon: FileText, label: "Records", path: "/hso/my-surveys" },
         ];
       case "supervisor":
         return [
