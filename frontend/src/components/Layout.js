@@ -2,7 +2,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { Button } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
-import { Home, ClipboardList, Calendar, Users, FileText, LogOut, Menu, User, ChevronRight, Bell, Video, Award, Package, CalendarCheck, Settings, GitBranch } from "lucide-react";
+import { Home, ClipboardList, Calendar, Users, FileText, LogOut, Menu, User, ChevronRight, Bell, Video, Award, Package, CalendarCheck, Settings, GitBranch, Target } from "lucide-react";
 
 const roleLabels = {
   hso: "Health Screening Officer",
