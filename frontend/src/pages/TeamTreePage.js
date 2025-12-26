@@ -16,7 +16,7 @@ const roleLabels = {
   manager: "Leader",
   supervisor: "Supervisor",
   pod: "POD Leader",
-  hso: "HSO",
+  hso: "Health Service Officer",
 };
 
 const TreeNode = ({ node, level = 0 }) => {
