@@ -35,6 +35,8 @@ class HSO_API_Tester:
                 response = requests.post(url, json=data, headers=headers, timeout=10)
             elif method == 'PATCH':
                 response = requests.patch(url, json=data, headers=headers, timeout=10)
+            elif method == 'DELETE':
+                response = requests.delete(url, headers=headers, timeout=10)
             else:
                 self.log_test(f"{method} {endpoint}", False, f"Unsupported method: {method}")
                 return False, {}
