@@ -100,8 +100,8 @@ const PODDashboard = () => {
                     {teamData.map((member) => (
                       <tr key={member.user_id} className="border-b last:border-0 hover:bg-muted/30">
                         <td className="py-3 px-4 font-medium">{member.user_name}</td>
-                        <td className="text-center py-3 px-4"><span className="px-3 py-1 bg-accent/10 text-accent rounded-full font-semibold">{member.today_points}</span></td>
-                        <td className="text-center py-3 px-4"><span className="px-3 py-1 bg-primary/10 text-primary rounded-full font-semibold">{member.monthly_points}</span></td>
+                        <td className="text-center py-3 px-4"><span className="px-3 py-1 bg-accent/10 text-accent rounded-full font-semibold">{(member.today_points || 0).toFixed(2)}</span></td>
+                        <td className="text-center py-3 px-4"><span className="px-3 py-1 bg-primary/10 text-primary rounded-full font-semibold">{(member.monthly_points || 0).toFixed(2)}</span></td>
                       </tr>
                     ))}
                   </tbody>
