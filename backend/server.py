@@ -55,7 +55,7 @@ class BookingType(str, Enum):
     BLOOD_TEST = "blood_test"
     HEALTH_CHECKUP = "health_checkup"
 
-# Point Configuration
+# Point Configuration (Hidden from HSO and POD)
 POINT_CONFIG = {
     "survey_submitted": 5,
     "booking_created": 3,
@@ -167,7 +167,62 @@ class PointRecord(BaseModel):
 
 class UserAssignment(BaseModel):
     user_id: str
-    target_id: str  # pod_id for HSO, supervisor_id for POD
+    target_id: str
+
+# Offers/Announcements Models
+class OfferCreate(BaseModel):
+    title: str
+    description: str
+    valid_from: str
+    valid_till: str
+
+class OfferResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    title: str
+    description: str
+    valid_from: str
+    valid_till: str
+    created_by: str
+    created_by_name: str
+    created_at: str
+    is_active: bool = True
+
+# Training Video Models
+class TrainingVideoCreate(BaseModel):
+    title: str
+    video_url: str
+    description: Optional[str] = None
+
+class TrainingVideoResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    title: str
+    video_url: str
+    description: Optional[str] = None
+    created_by: str
+    created_by_name: str
+    created_at: str
+
+# Performer of the Month Models
+class PerformerCreate(BaseModel):
+    user_id: str
+    role: str
+    month: str  # Format: YYYY-MM
+    photo_url: Optional[str] = None
+    badge: Optional[str] = None
+
+class PerformerResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    user_id: str
+    user_name: str
+    role: str
+    month: str
+    total_points: int
+    photo_url: Optional[str] = None
+    badge: Optional[str] = None
+    created_at: str
 
 # Helper Functions
 def hash_password(password: str) -> str:
@@ -227,6 +282,19 @@ async def add_points(user_id: str, user_name: str, activity_type: str):
             "created_at": datetime.now(timezone.utc).isoformat()
         }
         await db.points.insert_one(record)
+
+async def get_user_points_for_period(user_id: str, start_date: str, end_date: str = None):
+    """Get total points for a user within a date range"""
+    query = {"user_id": user_id, "date": {"$gte": start_date}}
+    if end_date:
+        query["date"]["$lte"] = end_date
+    
+    pipeline = [
+        {"$match": query},
+        {"$group": {"_id": None, "total": {"$sum": "$points"}}}
+    ]
+    result = await db.points.aggregate(pipeline).to_list(1)
+    return result[0]["total"] if result else 0
 
 # Auth Routes
 @api_router.post("/auth/register", response_model=UserResponse)
@@ -306,7 +374,6 @@ async def create_survey(survey: HealthSurveyCreate, current_user: dict = Depends
     }
     await db.surveys.insert_one(survey_doc)
     
-    # Mark attendance and add points
     await mark_attendance(current_user["id"], current_user["name"], "survey")
     await add_points(current_user["id"], current_user["name"], "survey_submitted")
     
@@ -318,12 +385,11 @@ async def get_surveys(current_user: dict = Depends(get_current_user)):
     if current_user["role"] == UserRole.HSO.value:
         query["created_by"] = current_user["id"]
     elif current_user["role"] == UserRole.POD.value:
-        # Get HSOs under this POD
+        # POD sees only their assigned HSOs
         hso_ids = [u["id"] async for u in db.users.find({"pod_id": current_user["id"]}, {"id": 1})]
         hso_ids.append(current_user["id"])
         query["created_by"] = {"$in": hso_ids}
     elif current_user["role"] == UserRole.SUPERVISOR.value:
-        # Get all PODs under supervisor, then their HSOs
         pod_ids = [u["id"] async for u in db.users.find({"supervisor_id": current_user["id"]}, {"id": 1})]
         hso_ids = [u["id"] async for u in db.users.find({"pod_id": {"$in": pod_ids}}, {"id": 1})]
         all_ids = pod_ids + hso_ids + [current_user["id"]]
@@ -346,7 +412,6 @@ async def create_booking(booking: BookingCreate, current_user: dict = Depends(ge
     }
     await db.bookings.insert_one(booking_doc)
     
-    # Mark attendance and add points
     await mark_attendance(current_user["id"], current_user["name"], "booking")
     await add_points(current_user["id"], current_user["name"], "booking_created")
     
@@ -376,7 +441,6 @@ async def update_booking_status(booking_id: str, update: BookingUpdate, current_
     if not booking:
         raise HTTPException(status_code=404, detail="Booking not found")
     
-    # Add points for status change
     if update.status == BookingStatus.SAMPLE_COLLECTED:
         await add_points(current_user["id"], current_user["name"], "sample_collected")
     elif update.status == BookingStatus.REPORT_READY:
@@ -392,10 +456,7 @@ async def update_booking_status(booking_id: str, update: BookingUpdate, current_
 
 # Attendance Routes
 @api_router.get("/attendance", response_model=List[AttendanceResponse])
-async def get_attendance(
-    date: Optional[str] = None,
-    current_user: dict = Depends(get_current_user)
-):
+async def get_attendance(date: Optional[str] = None, current_user: dict = Depends(get_current_user)):
     query = {}
     if date:
         query["date"] = date
@@ -415,31 +476,72 @@ async def get_attendance(
     attendance = await db.attendance.find(query, {"_id": 0}).sort("check_in_time", -1).to_list(1000)
     return [AttendanceResponse(**a) for a in attendance]
 
-# Points Routes (Hidden from HSO)
+# POD Dashboard - Team Points (Only for POD - shows aggregated totals)
+@api_router.get("/pod/team-points")
+async def get_pod_team_points(current_user: dict = Depends(get_current_user)):
+    if current_user["role"] != UserRole.POD.value:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    start_of_month = datetime.now(timezone.utc).replace(day=1).strftime("%Y-%m-%d")
+    
+    # Get only assigned HSOs
+    hso_list = await db.users.find(
+        {"pod_id": current_user["id"], "role": UserRole.HSO.value},
+        {"_id": 0, "id": 1, "name": 1}
+    ).to_list(100)
+    
+    team_data = []
+    pod_today_total = 0
+    pod_monthly_total = 0
+    
+    for hso in hso_list:
+        today_points = await get_user_points_for_period(hso["id"], today, today)
+        monthly_points = await get_user_points_for_period(hso["id"], start_of_month)
+        
+        pod_today_total += today_points
+        pod_monthly_total += monthly_points
+        
+        team_data.append({
+            "user_id": hso["id"],
+            "user_name": hso["name"],
+            "today_points": today_points,
+            "monthly_points": monthly_points
+        })
+    
+    # Add POD's own points
+    pod_today = await get_user_points_for_period(current_user["id"], today, today)
+    pod_monthly = await get_user_points_for_period(current_user["id"], start_of_month)
+    pod_today_total += pod_today
+    pod_monthly_total += pod_monthly
+    
+    return {
+        "team": team_data,
+        "pod_aggregate": {
+            "today_total": pod_today_total,
+            "monthly_total": pod_monthly_total,
+            "target": MONTHLY_TARGETS["pod"],
+            "hso_count": len(hso_list)
+        }
+    }
+
+# Points Summary (Only for Supervisor and Manager - detailed view)
 @api_router.get("/points/summary")
-async def get_points_summary(
-    date: Optional[str] = None,
-    current_user: dict = Depends(get_current_user)
-):
-    # HSO cannot see points
-    if current_user["role"] == UserRole.HSO.value:
+async def get_points_summary(date: Optional[str] = None, current_user: dict = Depends(get_current_user)):
+    # HSO and POD cannot see detailed points breakdown
+    if current_user["role"] in [UserRole.HSO.value, UserRole.POD.value]:
         raise HTTPException(status_code=403, detail="Access denied")
     
     query = {}
     if date:
         query["date"] = date
     else:
-        # Default to current month
         today = datetime.now(timezone.utc)
         start_of_month = today.replace(day=1).strftime("%Y-%m-%d")
         query["date"] = {"$gte": start_of_month}
     
-    # Build user filter based on role
     user_ids = []
-    if current_user["role"] == UserRole.POD.value:
-        user_ids = [u["id"] async for u in db.users.find({"pod_id": current_user["id"]}, {"id": 1})]
-        user_ids.append(current_user["id"])
-    elif current_user["role"] == UserRole.SUPERVISOR.value:
+    if current_user["role"] == UserRole.SUPERVISOR.value:
         pod_ids = [u["id"] async for u in db.users.find({"supervisor_id": current_user["id"]}, {"id": 1})]
         hso_ids = [u["id"] async for u in db.users.find({"pod_id": {"$in": pod_ids}}, {"id": 1})]
         user_ids = pod_ids + hso_ids + [current_user["id"]]
@@ -447,7 +549,6 @@ async def get_points_summary(
     if user_ids:
         query["user_id"] = {"$in": user_ids}
     
-    # Aggregate points by user
     pipeline = [
         {"$match": query},
         {"$group": {
@@ -481,18 +582,21 @@ async def get_points_summary(
     
     return summary
 
-# User Management Routes
+# User Management Routes (Updated for POD visibility)
 @api_router.get("/users", response_model=List[UserResponse])
 async def get_users(role: Optional[str] = None, current_user: dict = Depends(get_current_user)):
-    if current_user["role"] not in [UserRole.SUPERVISOR.value, UserRole.MANAGER.value]:
+    if current_user["role"] not in [UserRole.POD.value, UserRole.SUPERVISOR.value, UserRole.MANAGER.value]:
         raise HTTPException(status_code=403, detail="Access denied")
     
     query = {}
     if role:
         query["role"] = role
     
-    if current_user["role"] == UserRole.SUPERVISOR.value:
-        # Supervisor can only see their PODs and PODs' HSOs
+    if current_user["role"] == UserRole.POD.value:
+        # POD can only see their own assigned HSOs
+        query["pod_id"] = current_user["id"]
+        query["role"] = UserRole.HSO.value
+    elif current_user["role"] == UserRole.SUPERVISOR.value:
         pod_ids = [u["id"] async for u in db.users.find({"supervisor_id": current_user["id"]}, {"id": 1})]
         query["$or"] = [
             {"supervisor_id": current_user["id"]},
@@ -539,15 +643,11 @@ async def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
         all_ids = pod_ids + hso_ids + [current_user["id"]]
         user_query["created_by"] = {"$in": all_ids}
     
-    # Today's stats
     today_surveys = await db.surveys.count_documents({**user_query, "created_at": {"$regex": f"^{today}"}})
     today_bookings = await db.bookings.count_documents({**user_query, "created_at": {"$regex": f"^{today}"}})
-    
-    # Monthly stats
     monthly_surveys = await db.surveys.count_documents({**user_query, "created_at": {"$gte": start_of_month}})
     monthly_bookings = await db.bookings.count_documents({**user_query, "created_at": {"$gte": start_of_month}})
     
-    # Booking status counts
     booked = await db.bookings.count_documents({**user_query, "status": BookingStatus.BOOKED.value})
     sample_collected = await db.bookings.count_documents({**user_query, "status": BookingStatus.SAMPLE_COLLECTED.value})
     report_ready = await db.bookings.count_documents({**user_query, "status": BookingStatus.REPORT_READY.value})
@@ -570,26 +670,200 @@ async def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
         }
     }
     
-    # Add team stats for POD/Supervisor/Manager
-    if current_user["role"] in [UserRole.POD.value, UserRole.SUPERVISOR.value, UserRole.MANAGER.value]:
-        if current_user["role"] == UserRole.POD.value:
-            team_count = await db.users.count_documents({"pod_id": current_user["id"]})
-        elif current_user["role"] == UserRole.SUPERVISOR.value:
-            pod_count = await db.users.count_documents({"supervisor_id": current_user["id"]})
-            pod_ids = [u["id"] async for u in db.users.find({"supervisor_id": current_user["id"]}, {"id": 1})]
-            hso_count = await db.users.count_documents({"pod_id": {"$in": pod_ids}})
-            stats["team"] = {"pods": pod_count, "hsos": hso_count}
-        else:
-            stats["team"] = {
-                "supervisors": await db.users.count_documents({"role": UserRole.SUPERVISOR.value}),
-                "pods": await db.users.count_documents({"role": UserRole.POD.value}),
-                "hsos": await db.users.count_documents({"role": UserRole.HSO.value})
-            }
-        
-        if current_user["role"] == UserRole.POD.value:
-            stats["team"] = {"hsos": team_count}
+    if current_user["role"] == UserRole.POD.value:
+        team_count = await db.users.count_documents({"pod_id": current_user["id"]})
+        stats["team"] = {"hsos": team_count}
+    elif current_user["role"] == UserRole.SUPERVISOR.value:
+        pod_count = await db.users.count_documents({"supervisor_id": current_user["id"]})
+        pod_ids = [u["id"] async for u in db.users.find({"supervisor_id": current_user["id"]}, {"id": 1})]
+        hso_count = await db.users.count_documents({"pod_id": {"$in": pod_ids}})
+        stats["team"] = {"pods": pod_count, "hsos": hso_count}
+    elif current_user["role"] == UserRole.MANAGER.value:
+        stats["team"] = {
+            "supervisors": await db.users.count_documents({"role": UserRole.SUPERVISOR.value}),
+            "pods": await db.users.count_documents({"role": UserRole.POD.value}),
+            "hsos": await db.users.count_documents({"role": UserRole.HSO.value})
+        }
     
     return stats
+
+# ============== OFFERS / ANNOUNCEMENTS ==============
+@api_router.post("/offers", response_model=OfferResponse, status_code=201)
+async def create_offer(offer: OfferCreate, current_user: dict = Depends(get_current_user)):
+    if current_user["role"] != UserRole.MANAGER.value:
+        raise HTTPException(status_code=403, detail="Only Manager/Admin can create offers")
+    
+    offer_doc = {
+        "id": str(uuid.uuid4()),
+        **offer.model_dump(),
+        "created_by": current_user["id"],
+        "created_by_name": current_user["name"],
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "is_active": True
+    }
+    await db.offers.insert_one(offer_doc)
+    return OfferResponse(**{k: v for k, v in offer_doc.items() if k != "_id"})
+
+@api_router.get("/offers", response_model=List[OfferResponse])
+async def get_offers(current_user: dict = Depends(get_current_user)):
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    
+    # For non-managers, only show active and valid offers
+    if current_user["role"] != UserRole.MANAGER.value:
+        query = {
+            "is_active": True,
+            "valid_from": {"$lte": today},
+            "valid_till": {"$gte": today}
+        }
+    else:
+        query = {}
+    
+    offers = await db.offers.find(query, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return [OfferResponse(**o) for o in offers]
+
+@api_router.delete("/offers/{offer_id}")
+async def delete_offer(offer_id: str, current_user: dict = Depends(get_current_user)):
+    if current_user["role"] != UserRole.MANAGER.value:
+        raise HTTPException(status_code=403, detail="Only Manager/Admin can delete offers")
+    
+    result = await db.offers.delete_one({"id": offer_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Offer not found")
+    return {"message": "Offer deleted successfully"}
+
+# ============== TRAINING VIDEOS ==============
+@api_router.post("/training-videos", response_model=TrainingVideoResponse, status_code=201)
+async def create_training_video(video: TrainingVideoCreate, current_user: dict = Depends(get_current_user)):
+    if current_user["role"] != UserRole.MANAGER.value:
+        raise HTTPException(status_code=403, detail="Only Manager/Admin can add training videos")
+    
+    video_doc = {
+        "id": str(uuid.uuid4()),
+        **video.model_dump(),
+        "created_by": current_user["id"],
+        "created_by_name": current_user["name"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.training_videos.insert_one(video_doc)
+    return TrainingVideoResponse(**{k: v for k, v in video_doc.items() if k != "_id"})
+
+@api_router.get("/training-videos", response_model=List[TrainingVideoResponse])
+async def get_training_videos(current_user: dict = Depends(get_current_user)):
+    videos = await db.training_videos.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return [TrainingVideoResponse(**v) for v in videos]
+
+@api_router.delete("/training-videos/{video_id}")
+async def delete_training_video(video_id: str, current_user: dict = Depends(get_current_user)):
+    if current_user["role"] != UserRole.MANAGER.value:
+        raise HTTPException(status_code=403, detail="Only Manager/Admin can delete training videos")
+    
+    result = await db.training_videos.delete_one({"id": video_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Video not found")
+    return {"message": "Training video deleted successfully"}
+
+# ============== PERFORMER OF THE MONTH ==============
+@api_router.post("/performers", response_model=PerformerResponse, status_code=201)
+async def create_performer(performer: PerformerCreate, current_user: dict = Depends(get_current_user)):
+    if current_user["role"] != UserRole.MANAGER.value:
+        raise HTTPException(status_code=403, detail="Only Manager/Admin can select performers")
+    
+    user = await db.users.find_one({"id": performer.user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    # Get total points for the month
+    month_start = performer.month + "-01"
+    month_parts = performer.month.split("-")
+    year, month = int(month_parts[0]), int(month_parts[1])
+    if month == 12:
+        month_end = f"{year + 1}-01-01"
+    else:
+        month_end = f"{year}-{month + 1:02d}-01"
+    
+    total_points = await get_user_points_for_period(performer.user_id, month_start, month_end)
+    
+    performer_doc = {
+        "id": str(uuid.uuid4()),
+        "user_id": performer.user_id,
+        "user_name": user["name"],
+        "role": performer.role,
+        "month": performer.month,
+        "total_points": total_points,
+        "photo_url": performer.photo_url,
+        "badge": performer.badge or "Star Performer",
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.performers.insert_one(performer_doc)
+    return PerformerResponse(**{k: v for k, v in performer_doc.items() if k != "_id"})
+
+@api_router.get("/performers", response_model=List[PerformerResponse])
+async def get_performers(month: Optional[str] = None, current_user: dict = Depends(get_current_user)):
+    query = {}
+    if month:
+        query["month"] = month
+    
+    performers = await db.performers.find(query, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return [PerformerResponse(**p) for p in performers]
+
+@api_router.get("/performers/latest")
+async def get_latest_performers(current_user: dict = Depends(get_current_user)):
+    """Get the latest performer for each role"""
+    pipeline = [
+        {"$sort": {"created_at": -1}},
+        {"$group": {
+            "_id": "$role",
+            "performer": {"$first": "$$ROOT"}
+        }}
+    ]
+    results = await db.performers.aggregate(pipeline).to_list(10)
+    return [
+        {k: v for k, v in r["performer"].items() if k != "_id"}
+        for r in results
+    ]
+
+@api_router.delete("/performers/{performer_id}")
+async def delete_performer(performer_id: str, current_user: dict = Depends(get_current_user)):
+    if current_user["role"] != UserRole.MANAGER.value:
+        raise HTTPException(status_code=403, detail="Only Manager/Admin can remove performers")
+    
+    result = await db.performers.delete_one({"id": performer_id})
+    if result.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Performer not found")
+    return {"message": "Performer removed successfully"}
+
+# Get top performers by points (for auto-selection)
+@api_router.get("/performers/top")
+async def get_top_performers(month: str, current_user: dict = Depends(get_current_user)):
+    if current_user["role"] != UserRole.MANAGER.value:
+        raise HTTPException(status_code=403, detail="Access denied")
+    
+    month_start = month + "-01"
+    month_parts = month.split("-")
+    year, m = int(month_parts[0]), int(month_parts[1])
+    if m == 12:
+        month_end = f"{year + 1}-01-01"
+    else:
+        month_end = f"{year}-{m + 1:02d}-01"
+    
+    top_performers = {}
+    
+    for role in ["hso", "pod", "supervisor"]:
+        users = await db.users.find({"role": role}, {"_id": 0, "id": 1, "name": 1}).to_list(1000)
+        user_points = []
+        
+        for u in users:
+            points = await get_user_points_for_period(u["id"], month_start, month_end)
+            user_points.append({
+                "user_id": u["id"],
+                "user_name": u["name"],
+                "total_points": points
+            })
+        
+        user_points.sort(key=lambda x: x["total_points"], reverse=True)
+        top_performers[role] = user_points[0] if user_points else None
+    
+    return top_performers
 
 # Reports Export
 @api_router.get("/reports/export")
@@ -654,15 +928,13 @@ async def export_reports(
         headers={"Content-Disposition": f"attachment; filename={report_type}_report.csv"}
     )
 
-# Seed data endpoint (for testing)
+# Seed data endpoint
 @api_router.post("/seed")
 async def seed_data():
-    # Check if already seeded
     existing = await db.users.find_one({"username": "manager1"})
     if existing:
         return {"message": "Data already seeded"}
     
-    # Create Manager
     manager = {
         "id": str(uuid.uuid4()),
         "username": "manager1",
@@ -676,7 +948,6 @@ async def seed_data():
     }
     await db.users.insert_one(manager)
     
-    # Create Supervisor
     supervisor = {
         "id": str(uuid.uuid4()),
         "username": "supervisor1",
@@ -690,7 +961,6 @@ async def seed_data():
     }
     await db.users.insert_one(supervisor)
     
-    # Create POD
     pod = {
         "id": str(uuid.uuid4()),
         "username": "pod1",
@@ -704,7 +974,6 @@ async def seed_data():
     }
     await db.users.insert_one(pod)
     
-    # Create HSO
     hso = {
         "id": str(uuid.uuid4()),
         "username": "hso1",
@@ -717,6 +986,32 @@ async def seed_data():
         "created_at": datetime.now(timezone.utc).isoformat()
     }
     await db.users.insert_one(hso)
+    
+    # Seed sample offer
+    offer = {
+        "id": str(uuid.uuid4()),
+        "title": "Health Camp Special",
+        "description": "Extra 10 points for every health camp survey completed this week!",
+        "valid_from": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+        "valid_till": (datetime.now(timezone.utc) + timedelta(days=30)).strftime("%Y-%m-%d"),
+        "created_by": manager["id"],
+        "created_by_name": manager["name"],
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "is_active": True
+    }
+    await db.offers.insert_one(offer)
+    
+    # Seed sample training video
+    video = {
+        "id": str(uuid.uuid4()),
+        "title": "Health Survey Training",
+        "video_url": "https://www.youtube.com/embed/dQw4w9WgXcQ",
+        "description": "Learn how to conduct health surveys efficiently",
+        "created_by": manager["id"],
+        "created_by_name": manager["name"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.training_videos.insert_one(video)
     
     return {
         "message": "Seed data created",
@@ -732,7 +1027,6 @@ async def seed_data():
 async def root():
     return {"message": "HSO Management System API"}
 
-# Include the router
 app.include_router(api_router)
 
 app.add_middleware(
