@@ -849,38 +849,42 @@ async def assign_user(assignment: UserAssignment, current_user: dict = Depends(r
     return {"message": "User assigned successfully"}
 
 # ============== HIERARCHICAL TREE VIEW (READ-ONLY) ==============
-async def get_user_stats(user_id: str, start_of_month: str):
-    """Get survey count and aggregated points for a user"""
-    survey_count = await db.surveys.count_documents({"created_by": user_id})
+async def get_user_survey_count(user_id: str):
+    """Get survey count for a user (only HSO and POD can submit surveys)"""
+    return await db.surveys.count_documents({"created_by": user_id})
+
+async def get_user_points(user_id: str, start_of_month: str):
+    """Get aggregated points for a user"""
     points_pipeline = [
         {"$match": {"user_id": user_id, "date": {"$gte": start_of_month}}},
         {"$group": {"_id": None, "total": {"$sum": "$points"}}}
     ]
     points_result = await db.points.aggregate(points_pipeline).to_list(1)
-    monthly_points = points_result[0]["total"] if points_result else 0
-    return {"survey_count": survey_count, "monthly_points": monthly_points}
+    return points_result[0]["total"] if points_result else 0
 
 async def build_hso_node(hso: dict, start_of_month: str):
     """Build HSO node with stats"""
-    stats = await get_user_stats(hso["id"], start_of_month)
+    survey_count = await get_user_survey_count(hso["id"])
+    monthly_points = await get_user_points(hso["id"], start_of_month)
     return {
         "id": hso["id"],
         "name": hso["name"],
         "role": "hso",
-        "survey_count": stats["survey_count"],
-        "monthly_points": stats["monthly_points"],
+        "survey_count": survey_count,
+        "monthly_points": monthly_points,
         "children": []
     }
 
 async def build_pod_node(pod: dict, start_of_month: str, include_children: bool = True):
-    """Build POD node with HSOs"""
-    stats = await get_user_stats(pod["id"], start_of_month)
+    """Build POD node with HSOs - POD can submit surveys"""
+    pod_survey_count = await get_user_survey_count(pod["id"])
+    pod_points = await get_user_points(pod["id"], start_of_month)
     node = {
         "id": pod["id"],
         "name": pod["name"],
         "role": "pod",
-        "survey_count": stats["survey_count"],
-        "monthly_points": stats["monthly_points"],
+        "survey_count": pod_survey_count,
+        "monthly_points": pod_points,
         "children": []
     }
     
@@ -892,6 +896,7 @@ async def build_pod_node(pod: dict, start_of_month: str, include_children: bool 
         for hso in hsos:
             hso_node = await build_hso_node(hso, start_of_month)
             node["children"].append(hso_node)
+            # Aggregate: add children's surveys and points to parent
             node["survey_count"] += hso_node["survey_count"]
             node["monthly_points"] += hso_node["monthly_points"]
     
@@ -899,14 +904,14 @@ async def build_pod_node(pod: dict, start_of_month: str, include_children: bool 
     return node
 
 async def build_supervisor_node(supervisor: dict, start_of_month: str, include_children: bool = True):
-    """Build Supervisor node with PODs"""
-    stats = await get_user_stats(supervisor["id"], start_of_month)
+    """Build Supervisor node with PODs - Supervisor cannot submit surveys"""
+    supervisor_points = await get_user_points(supervisor["id"], start_of_month)
     node = {
         "id": supervisor["id"],
         "name": supervisor["name"],
         "role": "supervisor",
-        "survey_count": stats["survey_count"],
-        "monthly_points": stats["monthly_points"],
+        "survey_count": 0,  # Supervisor doesn't submit surveys
+        "monthly_points": supervisor_points,
         "children": []
     }
     
@@ -918,8 +923,36 @@ async def build_supervisor_node(supervisor: dict, start_of_month: str, include_c
         for pod in pods:
             pod_node = await build_pod_node(pod, start_of_month)
             node["children"].append(pod_node)
+            # Aggregate: add children's surveys and points
             node["survey_count"] += pod_node["survey_count"]
             node["monthly_points"] += pod_node["monthly_points"]
+    
+    node["assigned_count"] = len(node["children"])
+    return node
+
+async def build_leader_node(leader: dict, start_of_month: str, include_children: bool = True):
+    """Build Leader node with Supervisors - Leader cannot submit surveys"""
+    leader_points = await get_user_points(leader["id"], start_of_month)
+    node = {
+        "id": leader["id"],
+        "name": leader["name"],
+        "role": "manager",  # backend role stays "manager"
+        "survey_count": 0,  # Leader doesn't submit surveys
+        "monthly_points": leader_points,
+        "children": []
+    }
+    
+    if include_children:
+        supervisors = await db.users.find(
+            {"leader_id": leader["id"], "role": "supervisor", "is_active": True},
+            {"_id": 0, "id": 1, "name": 1}
+        ).to_list(100)
+        for sup in supervisors:
+            sup_node = await build_supervisor_node(sup, start_of_month)
+            node["children"].append(sup_node)
+            # Aggregate: add children's surveys and points
+            node["survey_count"] += sup_node["survey_count"]
+            node["monthly_points"] += sup_node["monthly_points"]
     
     node["assigned_count"] = len(node["children"])
     return node
