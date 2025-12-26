@@ -75,7 +75,7 @@ const SuperAdminDashboard = () => {
           <StatCard title="Supervisors" value={stats?.team?.supervisors || 0} icon={Users} color="primary" delay={100} />
           <StatCard title="POD Leaders" value={stats?.team?.pods || 0} icon={Users} color="accent" delay={200} />
           <StatCard title="HSOs" value={stats?.team?.hsos || 0} icon={Users} color="success" delay={300} />
-          <StatCard title="Total Points" value={pointsReport?.totals?.monthly || 0} icon={TrendingUp} color="warning" delay={400} />
+          <StatCard title="Total Points" value={(pointsReport?.totals?.monthly || 0).toFixed(2)} icon={TrendingUp} color="warning" delay={400} />
         </div>
 
         {/* Organization Totals */}
@@ -85,11 +85,11 @@ const SuperAdminDashboard = () => {
             <div className="grid grid-cols-2 gap-4">
               <div className="p-6 rounded-xl bg-accent/10 border border-accent/20 text-center">
                 <p className="text-sm text-muted-foreground">Today's Total</p>
-                <p className="text-4xl font-bold text-accent">{pointsReport?.totals?.today || 0}</p>
+                <p className="text-4xl font-bold text-accent">{(pointsReport?.totals?.today || 0).toFixed(2)}</p>
               </div>
               <div className="p-6 rounded-xl bg-primary/10 border border-primary/20 text-center">
                 <p className="text-sm text-muted-foreground">Monthly Total</p>
-                <p className="text-4xl font-bold text-primary">{pointsReport?.totals?.monthly || 0}</p>
+                <p className="text-4xl font-bold text-primary">{(pointsReport?.totals?.monthly || 0).toFixed(2)}</p>
               </div>
             </div>
           </CardContent>
