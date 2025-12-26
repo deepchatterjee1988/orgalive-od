@@ -3,31 +3,40 @@ import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { useAuth } from "../context/AuthContext";
 import Layout from "../components/Layout";
-import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../components/ui/tabs";
 import { Badge } from "../components/ui/badge";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "../components/ui/dialog";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { ArrowLeft, Target, Plus, Minus, History, Loader2, Users } from "lucide-react";
+import { ArrowLeft, Target, Plus, Minus, History, Loader2, Users, Calendar, Download, Lock, AlertTriangle } from "lucide-react";
 
-const roleLabels = { hso: "HSO", pod: "POD Leader" };
+const roleLabels = { hso: "Health Service Officer", pod: "POD Leader", supervisor: "Supervisor" };
 
 const PointManagement = () => {
   const { getAuthHeader, API_URL } = useAuth();
   const navigate = useNavigate();
   const [users, setUsers] = useState([]);
+  const [hsoList, setHsoList] = useState([]);
   const [history, setHistory] = useState([]);
+  const [targets, setTargets] = useState({ hso: [], pod: [], supervisor: [] });
+  const [closedMonths, setClosedMonths] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [showCloseDialog, setShowCloseDialog] = useState(false);
   
   const currentMonth = format(new Date(), "yyyy-MM");
   
   const [assignForm, setAssignForm] = useState({ user_id: "", points: "", month: currentMonth, remark: "" });
   const [adjustForm, setAdjustForm] = useState({ user_id: "", points: "", month: currentMonth, remark: "", isDecrease: false });
+  const [targetForm, setTargetForm] = useState({ user_id: "", target_points: "", month: currentMonth });
+  const [closeMonth, setCloseMonth] = useState(currentMonth);
+  const [reportMonth, setReportMonth] = useState(currentMonth);
+  const [reportRole, setReportRole] = useState("all");
 
   useEffect(() => {
     document.title = "Orgalive Health - Point Management";
@@ -36,12 +45,18 @@ const PointManagement = () => {
 
   const fetchData = async () => {
     try {
-      const [usersRes, historyRes] = await Promise.all([
+      const [usersRes, historyRes, hsoRes, targetsRes, closedRes] = await Promise.all([
         axios.get(`${API_URL}/admin/points/users`, { headers: getAuthHeader() }),
         axios.get(`${API_URL}/admin/points/history`, { headers: getAuthHeader() }),
+        axios.get(`${API_URL}/admin/targets/hso-list`, { headers: getAuthHeader() }),
+        axios.get(`${API_URL}/admin/targets?month=${currentMonth}`, { headers: getAuthHeader() }),
+        axios.get(`${API_URL}/admin/month/closed`, { headers: getAuthHeader() }),
       ]);
       setUsers(usersRes.data || []);
       setHistory(historyRes.data || []);
+      setHsoList(hsoRes.data || []);
+      setTargets(targetsRes.data || { hso: [], pod: [], supervisor: [] });
+      setClosedMonths(closedRes.data || []);
     } catch (error) {
       console.error("Error:", error);
       toast.error("Failed to load data");
@@ -99,6 +114,51 @@ const PointManagement = () => {
     }
   };
 
+  const handleSetTarget = async (e) => {
+    e.preventDefault();
+    if (!targetForm.user_id || !targetForm.target_points || !targetForm.month) {
+      toast.error("Please fill all target fields");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await axios.post(`${API_URL}/admin/targets/set`, {
+        user_id: targetForm.user_id,
+        month: targetForm.month,
+        target_points: parseFloat(targetForm.target_points),
+      }, { headers: getAuthHeader() });
+      toast.success("Target set successfully!");
+      setTargetForm({ user_id: "", target_points: "", month: currentMonth });
+      fetchData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Failed to set target");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCloseMonth = async () => {
+    setSubmitting(true);
+    try {
+      await axios.post(`${API_URL}/admin/month/close`, { month: closeMonth }, { headers: getAuthHeader() });
+      toast.success(`Month ${closeMonth} closed successfully!`);
+      setShowCloseDialog(false);
+      fetchData();
+    } catch (error) {
+      toast.error(error.response?.data?.detail || "Failed to close month");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleDownloadReport = () => {
+    const roleParam = reportRole !== "all" ? `&role=${reportRole}` : "";
+    window.open(`${API_URL}/admin/reports/download?month=${reportMonth}${roleParam}`, "_blank");
+    toast.success("Report download started");
+  };
+
+  const isMonthClosed = (month) => closedMonths.some(m => m.month === month);
+
   if (loading) {
     return <Layout title="Point Management"><div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div></div></Layout>;
   }
@@ -112,16 +172,18 @@ const PointManagement = () => {
 
         <div className="animate-fade-in">
           <h2 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <Target className="w-6 h-6 text-primary" />Point Management
+            <Target className="w-6 h-6 text-primary" />Point & Target Management
           </h2>
-          <p className="text-muted-foreground mt-1">Manually assign or adjust points for HSO and POD users</p>
+          <p className="text-muted-foreground mt-1">Manage points, targets, and monthly reports</p>
         </div>
 
         <Tabs defaultValue="assign" className="space-y-6">
-          <TabsList className="grid w-full max-w-md grid-cols-3">
+          <TabsList className="grid w-full max-w-2xl grid-cols-5">
             <TabsTrigger value="assign"><Plus className="w-4 h-4 mr-1" />Assign</TabsTrigger>
+            <TabsTrigger value="targets"><Target className="w-4 h-4 mr-1" />Targets</TabsTrigger>
             <TabsTrigger value="adjust"><Minus className="w-4 h-4 mr-1" />Adjust</TabsTrigger>
             <TabsTrigger value="history"><History className="w-4 h-4 mr-1" />History</TabsTrigger>
+            <TabsTrigger value="month"><Calendar className="w-4 h-4 mr-1" />Month</TabsTrigger>
           </TabsList>
 
           {/* Assign Points Tab */}
@@ -136,11 +198,7 @@ const PointManagement = () => {
                       <SelectTrigger><SelectValue placeholder="Select HSO or POD" /></SelectTrigger>
                       <SelectContent>
                         {users.map((u) => (
-                          <SelectItem key={u.id} value={u.id}>
-                            <span className="flex items-center gap-2">
-                              {u.name} <Badge variant="outline" className="text-xs">{roleLabels[u.role]}</Badge>
-                            </span>
-                          </SelectItem>
+                          <SelectItem key={u.id} value={u.id}>{u.name} <Badge variant="outline" className="ml-2 text-xs">{roleLabels[u.role] || u.role}</Badge></SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -158,12 +216,86 @@ const PointManagement = () => {
                     <Input value={assignForm.remark} onChange={(e) => setAssignForm({ ...assignForm, remark: e.target.value })} placeholder="Add a remark" />
                   </div>
                   <Button type="submit" className="w-full" disabled={submitting}>
-                    {submitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Plus className="w-4 h-4 mr-2" />}
-                    Assign Points
+                    {submitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Plus className="w-4 h-4 mr-2" />}Assign Points
                   </Button>
                 </form>
               </CardContent>
             </Card>
+          </TabsContent>
+
+          {/* Monthly Targets Tab */}
+          <TabsContent value="targets">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card className="card-shadow">
+                <CardHeader>
+                  <CardTitle className="text-lg">Set HSO Target</CardTitle>
+                  <CardDescription>Only HSO targets are set manually. POD/Supervisor targets auto-calculate.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={handleSetTarget} className="space-y-4">
+                    <div className="space-y-2">
+                      <Label>Select HSO *</Label>
+                      <Select value={targetForm.user_id} onValueChange={(value) => setTargetForm({ ...targetForm, user_id: value })}>
+                        <SelectTrigger><SelectValue placeholder="Select Health Service Officer" /></SelectTrigger>
+                        <SelectContent>
+                          {hsoList.map((u) => (<SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Target Points *</Label>
+                      <Input type="number" step="0.01" min="0" value={targetForm.target_points} onChange={(e) => setTargetForm({ ...targetForm, target_points: e.target.value })} placeholder="e.g., 20.5" />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Month *</Label>
+                      <Input type="month" value={targetForm.month} onChange={(e) => setTargetForm({ ...targetForm, month: e.target.value })} />
+                    </div>
+                    <Button type="submit" className="w-full" disabled={submitting}>
+                      {submitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Target className="w-4 h-4 mr-2" />}Set Target
+                    </Button>
+                  </form>
+                </CardContent>
+              </Card>
+
+              <Card className="card-shadow">
+                <CardHeader><CardTitle className="text-lg">Current Month Targets ({targets.month})</CardTitle></CardHeader>
+                <CardContent className="space-y-4">
+                  {/* HSO Targets */}
+                  <div>
+                    <h4 className="font-medium text-sm text-muted-foreground mb-2">Health Service Officers (Manual)</h4>
+                    {targets.hso.length > 0 ? (
+                      <div className="space-y-1">{targets.hso.map((t) => (
+                        <div key={t.user_id} className="flex justify-between items-center p-2 bg-emerald-50 rounded text-sm">
+                          <span>{t.user_name}</span><Badge variant="outline">{t.target_points.toFixed(2)} pts</Badge>
+                        </div>
+                      ))}</div>
+                    ) : <p className="text-sm text-muted-foreground">No HSO targets set</p>}
+                  </div>
+                  {/* POD Targets */}
+                  <div>
+                    <h4 className="font-medium text-sm text-muted-foreground mb-2">POD Leaders (Auto-calculated)</h4>
+                    {targets.pod.length > 0 ? (
+                      <div className="space-y-1">{targets.pod.map((t) => (
+                        <div key={t.user_id} className="flex justify-between items-center p-2 bg-blue-50 rounded text-sm">
+                          <span>{t.user_name}</span><Badge variant="outline">{t.target_points.toFixed(2)} pts</Badge>
+                        </div>
+                      ))}</div>
+                    ) : <p className="text-sm text-muted-foreground">No POD targets (set HSO targets first)</p>}
+                  </div>
+                  {/* Supervisor Targets */}
+                  <div>
+                    <h4 className="font-medium text-sm text-muted-foreground mb-2">Supervisors (Auto-calculated)</h4>
+                    {targets.supervisor.length > 0 ? (
+                      <div className="space-y-1">{targets.supervisor.map((t) => (
+                        <div key={t.user_id} className="flex justify-between items-center p-2 bg-purple-50 rounded text-sm">
+                          <span>{t.user_name}</span><Badge variant="outline">{t.target_points.toFixed(2)} pts</Badge>
+                        </div>
+                      ))}</div>
+                    ) : <p className="text-sm text-muted-foreground">No Supervisor targets</p>}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
           </TabsContent>
 
           {/* Adjust Points Tab */}
@@ -177,25 +309,15 @@ const PointManagement = () => {
                     <Select value={adjustForm.user_id} onValueChange={(value) => setAdjustForm({ ...adjustForm, user_id: value })}>
                       <SelectTrigger><SelectValue placeholder="Select HSO or POD" /></SelectTrigger>
                       <SelectContent>
-                        {users.map((u) => (
-                          <SelectItem key={u.id} value={u.id}>
-                            <span className="flex items-center gap-2">
-                              {u.name} <Badge variant="outline" className="text-xs">{roleLabels[u.role]}</Badge>
-                            </span>
-                          </SelectItem>
-                        ))}
+                        {users.map((u) => (<SelectItem key={u.id} value={u.id}>{u.name} <Badge variant="outline" className="ml-2 text-xs">{roleLabels[u.role] || u.role}</Badge></SelectItem>))}
                       </SelectContent>
                     </Select>
                   </div>
                   <div className="space-y-2">
                     <Label>Adjustment Type</Label>
                     <div className="flex gap-2">
-                      <Button type="button" variant={!adjustForm.isDecrease ? "default" : "outline"} className="flex-1" onClick={() => setAdjustForm({ ...adjustForm, isDecrease: false })}>
-                        <Plus className="w-4 h-4 mr-1" />Increase
-                      </Button>
-                      <Button type="button" variant={adjustForm.isDecrease ? "destructive" : "outline"} className="flex-1" onClick={() => setAdjustForm({ ...adjustForm, isDecrease: true })}>
-                        <Minus className="w-4 h-4 mr-1" />Decrease
-                      </Button>
+                      <Button type="button" variant={!adjustForm.isDecrease ? "default" : "outline"} className="flex-1" onClick={() => setAdjustForm({ ...adjustForm, isDecrease: false })}><Plus className="w-4 h-4 mr-1" />Increase</Button>
+                      <Button type="button" variant={adjustForm.isDecrease ? "destructive" : "outline"} className="flex-1" onClick={() => setAdjustForm({ ...adjustForm, isDecrease: true })}><Minus className="w-4 h-4 mr-1" />Decrease</Button>
                     </div>
                   </div>
                   <div className="space-y-2">
@@ -211,8 +333,7 @@ const PointManagement = () => {
                     <Input value={adjustForm.remark} onChange={(e) => setAdjustForm({ ...adjustForm, remark: e.target.value })} placeholder="Reason for adjustment" />
                   </div>
                   <Button type="submit" className="w-full" variant={adjustForm.isDecrease ? "destructive" : "default"} disabled={submitting}>
-                    {submitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
-                    {adjustForm.isDecrease ? "Decrease Points" : "Increase Points"}
+                    {submitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}{adjustForm.isDecrease ? "Decrease Points" : "Increase Points"}
                   </Button>
                 </form>
               </CardContent>
@@ -222,7 +343,21 @@ const PointManagement = () => {
           {/* History Tab */}
           <TabsContent value="history">
             <Card className="card-shadow">
-              <CardHeader><CardTitle className="text-lg">Point History (Audit Log)</CardTitle></CardHeader>
+              <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle className="text-lg">Point History (Audit Log)</CardTitle>
+                <div className="flex items-center gap-2">
+                  <Input type="month" value={reportMonth} onChange={(e) => setReportMonth(e.target.value)} className="w-40" />
+                  <Select value={reportRole} onValueChange={setReportRole}>
+                    <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All Roles</SelectItem>
+                      <SelectItem value="hso">HSO</SelectItem>
+                      <SelectItem value="pod">POD</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Button variant="outline" onClick={handleDownloadReport}><Download className="w-4 h-4 mr-2" />CSV</Button>
+                </div>
+              </CardHeader>
               <CardContent>
                 {history.length > 0 ? (
                   <div className="overflow-x-auto">
@@ -242,16 +377,8 @@ const PointManagement = () => {
                         {history.map((h) => (
                           <tr key={h.id} className="border-b last:border-0 hover:bg-muted/30">
                             <td className="py-3 px-4 font-medium">{h.user_name}</td>
-                            <td className="text-center py-3 px-4">
-                              <Badge className={h.action_type === "assign" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}>
-                                {h.action_type === "assign" ? "Assign" : "Adjust"}
-                              </Badge>
-                            </td>
-                            <td className="text-center py-3 px-4">
-                              <span className={h.points >= 0 ? "text-emerald-600 font-semibold" : "text-red-600 font-semibold"}>
-                                {h.points >= 0 ? `+${h.points.toFixed(2)}` : h.points.toFixed(2)}
-                              </span>
-                            </td>
+                            <td className="text-center py-3 px-4"><Badge className={h.action_type === "assign" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}>{h.action_type === "assign" ? "Assign" : "Adjust"}</Badge></td>
+                            <td className="text-center py-3 px-4"><span className={h.points >= 0 ? "text-emerald-600 font-semibold" : "text-red-600 font-semibold"}>{h.points >= 0 ? `+${h.points.toFixed(2)}` : h.points.toFixed(2)}</span></td>
                             <td className="text-center py-3 px-4">{h.month}</td>
                             <td className="py-3 px-4 text-muted-foreground">{h.remark || "-"}</td>
                             <td className="py-3 px-4">{h.created_by_name}</td>
@@ -262,15 +389,76 @@ const PointManagement = () => {
                     </table>
                   </div>
                 ) : (
-                  <div className="text-center py-8 text-muted-foreground">
-                    <History className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                    <p>No point history yet</p>
-                  </div>
+                  <div className="text-center py-8 text-muted-foreground"><History className="w-12 h-12 mx-auto mb-4 opacity-50" /><p>No point history yet</p></div>
                 )}
               </CardContent>
             </Card>
           </TabsContent>
+
+          {/* Month Management Tab */}
+          <TabsContent value="month">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card className="card-shadow">
+                <CardHeader>
+                  <CardTitle className="text-lg flex items-center gap-2"><Lock className="w-5 h-5" />Close Month</CardTitle>
+                  <CardDescription>Archive month data. Points become read-only for closed months.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="space-y-2">
+                    <Label>Select Month to Close</Label>
+                    <Input type="month" value={closeMonth} onChange={(e) => setCloseMonth(e.target.value)} />
+                  </div>
+                  {isMonthClosed(closeMonth) ? (
+                    <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg flex items-center gap-2 text-amber-700">
+                      <AlertTriangle className="w-5 h-5" /><span>This month is already closed</span>
+                    </div>
+                  ) : (
+                    <Button variant="destructive" className="w-full" onClick={() => setShowCloseDialog(true)}>
+                      <Lock className="w-4 h-4 mr-2" />Close Month {closeMonth}
+                    </Button>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="card-shadow">
+                <CardHeader><CardTitle className="text-lg">Closed Months History</CardTitle></CardHeader>
+                <CardContent>
+                  {closedMonths.length > 0 ? (
+                    <div className="space-y-2">
+                      {closedMonths.map((m) => (
+                        <div key={m.id} className="flex justify-between items-center p-3 bg-muted/50 rounded-lg">
+                          <div>
+                            <p className="font-medium">{m.month}</p>
+                            <p className="text-xs text-muted-foreground">Closed by {m.closed_by_name}</p>
+                          </div>
+                          <Badge variant="secondary"><Lock className="w-3 h-3 mr-1" />Closed</Badge>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-center text-muted-foreground py-8">No months closed yet</p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+          </TabsContent>
         </Tabs>
+
+        {/* Close Month Confirmation Dialog */}
+        <Dialog open={showCloseDialog} onOpenChange={setShowCloseDialog}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Close Month {closeMonth}?</DialogTitle>
+              <DialogDescription>This action will archive all point data for {closeMonth}. The data will become read-only and available for reports. This cannot be undone.</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setShowCloseDialog(false)}>Cancel</Button>
+              <Button variant="destructive" onClick={handleCloseMonth} disabled={submitting}>
+                {submitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Lock className="w-4 h-4 mr-2" />}Confirm Close
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </Layout>
   );
