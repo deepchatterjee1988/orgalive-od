@@ -263,6 +263,37 @@ class PointHistoryResponse(BaseModel):
     created_by_name: str
     created_at: str
 
+# Monthly Target Models (Admin Only)
+class MonthlyTargetSet(BaseModel):
+    user_id: str
+    month: str  # YYYY-MM format
+    target_points: float  # Decimal allowed
+
+class MonthlyTargetResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    user_id: str
+    user_name: str
+    role: str
+    month: str
+    target_points: float
+    is_auto_calculated: bool = False
+    created_by: Optional[str] = None
+    created_at: str
+
+# Month Close Model
+class MonthCloseRequest(BaseModel):
+    month: str  # YYYY-MM format
+
+class MonthCloseResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    month: str
+    closed_by: str
+    closed_by_name: str
+    closed_at: str
+    total_users_affected: int
+
 # Offers
 class OfferCreate(BaseModel):
     title: str
