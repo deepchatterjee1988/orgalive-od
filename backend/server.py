@@ -832,7 +832,7 @@ async def get_users(role: Optional[str] = None, current_user: dict = Depends(get
     return [UserResponse(**u) for u in users]
 
 @api_router.post("/users/assign")
-async def assign_user(assignment: UserAssignment, current_user: dict = Depends(require_roles(UserRole.SUPERVISOR, UserRole.SUPER_ADMIN))):
+async def assign_user(assignment: UserAssignment, current_user: dict = Depends(require_roles(UserRole.SUPERVISOR, UserRole.MANAGER, UserRole.SUPER_ADMIN))):
     user = await db.users.find_one({"id": assignment.user_id}, {"_id": 0})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
@@ -842,6 +842,8 @@ async def assign_user(assignment: UserAssignment, current_user: dict = Depends(r
         update["pod_id"] = assignment.target_id
     elif user["role"] == UserRole.POD.value:
         update["supervisor_id"] = assignment.target_id
+    elif user["role"] == UserRole.SUPERVISOR.value:
+        update["leader_id"] = assignment.target_id
     
     await db.users.update_one({"id": assignment.user_id}, {"$set": update})
     return {"message": "User assigned successfully"}
