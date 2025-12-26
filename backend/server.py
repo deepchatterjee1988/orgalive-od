@@ -902,37 +902,67 @@ async def check_month_closed(month: str, current_user: dict = Depends(get_curren
 # ============== POINT REPORT DOWNLOAD ==============
 @api_router.get("/admin/reports/download")
 async def download_point_report(month: str, role: Optional[str] = None, current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
-    """Download point history as CSV"""
+    """Download point report as CSV - uses snapshots for closed months"""
     from fastapi.responses import StreamingResponse
     import io
     import csv
     
-    query = {"month": month}
-    if role:
-        # Get users with this role
-        users = await db.users.find({"role": role}, {"_id": 0, "id": 1}).to_list(500)
-        user_ids = [u["id"] for u in users]
-        query["user_id"] = {"$in": user_ids}
+    # Check if month is closed
+    is_closed = await db.closed_months.find_one({"month": month}, {"_id": 0})
     
-    history = await db.point_history.find(query, {"_id": 0}).sort("created_at", -1).to_list(1000)
-    
-    # Create CSV
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["User Name", "Role", "Points", "Action Type", "Remark", "Assigned By", "Date"])
+    writer.writerow(["User Name", "Role", "Total Points", "Target Points", "Month", "Status"])
     
-    for h in history:
-        user = await db.users.find_one({"id": h["user_id"]}, {"_id": 0, "role": 1})
-        role_name = user["role"] if user else "unknown"
-        writer.writerow([
-            h.get("user_name", ""),
-            role_name,
-            h.get("points", 0),
-            h.get("action_type", ""),
-            h.get("remark", ""),
-            h.get("created_by_name", ""),
-            h.get("created_at", "")[:10]
-        ])
+    if is_closed:
+        # Use snapshots for closed months
+        query = {"month": month}
+        if role:
+            query["role"] = role
+        snapshots = await db.month_snapshots.find(query, {"_id": 0}).sort("user_name", 1).to_list(1000)
+        
+        for s in snapshots:
+            writer.writerow([
+                s.get("user_name", ""),
+                s.get("role", ""),
+                s.get("total_points", 0),
+                s.get("target_points", 0),
+                s.get("month", ""),
+                "Closed"
+            ])
+    else:
+        # Calculate live data for current/open months
+        query = {"is_active": True}
+        if role:
+            query["role"] = role
+        else:
+            query["role"] = {"$in": ["hso", "pod", "supervisor", "manager"]}
+        
+        users = await db.users.find(query, {"_id": 0, "id": 1, "name": 1, "role": 1}).to_list(500)
+        start_of_month = month + "-01"
+        end_of_month = month + "-31"
+        
+        for user in users:
+            # Get points
+            points_pipeline = [
+                {"$match": {"user_id": user["id"], "date": {"$gte": start_of_month, "$lte": end_of_month}}},
+                {"$group": {"_id": None, "total": {"$sum": "$points"}}}
+            ]
+            points_result = await db.points.aggregate(points_pipeline).to_list(1)
+            total_points = points_result[0]["total"] if points_result else 0.0
+            
+            # Get target
+            target = await db.targets.find_one({"user_id": user["id"], "month": month}, {"_id": 0})
+            target_points = target["target_points"] if target else 0.0
+            
+            writer.writerow([
+                user.get("name", ""),
+                user.get("role", ""),
+                total_points,
+                target_points,
+                month,
+                "Open"
+            ])
     
     output.seek(0)
     return StreamingResponse(
