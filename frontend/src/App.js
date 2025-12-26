@@ -12,6 +12,9 @@ import MySurveys from "./pages/MySurveys";
 import MyBookings from "./pages/MyBookings";
 import UserManagement from "./pages/UserManagement";
 import Reports from "./pages/Reports";
+import OffersPage from "./pages/OffersPage";
+import TrainingPage from "./pages/TrainingPage";
+import PerformersPage from "./pages/PerformersPage";
 import "@/App.css";
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
@@ -157,6 +160,32 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={["manager", "supervisor"]}>
                 <Reports />
+              </ProtectedRoute>
+            }
+          />
+          
+          {/* Common Routes - Offers, Training, Performers */}
+          <Route
+            path="/offers"
+            element={
+              <ProtectedRoute allowedRoles={["hso", "pod", "supervisor", "manager"]}>
+                <OffersPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/training"
+            element={
+              <ProtectedRoute allowedRoles={["hso", "pod", "supervisor", "manager"]}>
+                <TrainingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/performers"
+            element={
+              <ProtectedRoute allowedRoles={["hso", "pod", "supervisor", "manager"]}>
+                <PerformersPage />
               </ProtectedRoute>
             }
           />

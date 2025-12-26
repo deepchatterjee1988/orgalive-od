@@ -15,26 +15,35 @@ import {
   CheckCircle2,
   Clock,
   FileCheck,
+  Bell,
+  Video,
+  Award,
 } from "lucide-react";
 
 const HSODashboard = () => {
   const { getAuthHeader, API_URL } = useAuth();
   const navigate = useNavigate();
   const [stats, setStats] = useState(null);
+  const [offers, setOffers] = useState([]);
+  const [performers, setPerformers] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchStats();
+    fetchData();
   }, []);
 
-  const fetchStats = async () => {
+  const fetchData = async () => {
     try {
-      const response = await axios.get(`${API_URL}/dashboard/stats`, {
-        headers: getAuthHeader(),
-      });
-      setStats(response.data);
+      const [statsRes, offersRes, performersRes] = await Promise.all([
+        axios.get(`${API_URL}/dashboard/stats`, { headers: getAuthHeader() }),
+        axios.get(`${API_URL}/offers`, { headers: getAuthHeader() }),
+        axios.get(`${API_URL}/performers/latest`, { headers: getAuthHeader() }),
+      ]);
+      setStats(statsRes.data);
+      setOffers(offersRes.data);
+      setPerformers(performersRes.data);
     } catch (error) {
-      console.error("Error fetching stats:", error);
+      console.error("Error fetching data:", error);
       toast.error("Failed to load dashboard data");
     } finally {
       setLoading(false);
@@ -176,6 +185,95 @@ const HSODashboard = () => {
             </div>
           </CardContent>
         </Card>
+
+        {/* Offers Section */}
+        {offers.length > 0 && (
+          <Card className="card-shadow animate-fade-in border-l-4 border-l-accent">
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Bell className="w-5 h-5 text-accent" />
+                Announcements
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {offers.slice(0, 2).map((offer) => (
+                <div
+                  key={offer.id}
+                  className="p-4 rounded-lg bg-accent/5 border border-accent/20"
+                >
+                  <h4 className="font-semibold text-accent">{offer.title}</h4>
+                  <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
+                    {offer.description}
+                  </p>
+                </div>
+              ))}
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => navigate("/offers")}
+                className="w-full text-accent"
+              >
+                View All
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Performer of the Month */}
+        {performers.length > 0 && (
+          <Card className="card-shadow animate-fade-in">
+            <CardHeader>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Award className="w-5 h-5 text-amber-500" />
+                Performer of the Month
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex overflow-x-auto gap-4 pb-2">
+                {performers.slice(0, 3).map((p) => (
+                  <div
+                    key={p.id}
+                    className="flex-shrink-0 p-4 rounded-xl bg-gradient-to-br from-amber-50 to-amber-100 border border-amber-200 text-center min-w-[140px]"
+                  >
+                    <Award className="w-8 h-8 mx-auto text-amber-500" />
+                    <p className="font-bold mt-2">{p.user_name}</p>
+                    <p className="text-xs text-amber-700 uppercase">{p.role}</p>
+                  </div>
+                ))}
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => navigate("/performers")}
+                className="w-full mt-2"
+              >
+                View All Performers
+              </Button>
+            </CardContent>
+          </Card>
+        )}
+
+        {/* Quick Links */}
+        <div className="grid grid-cols-2 gap-4">
+          <Button
+            variant="outline"
+            className="h-auto py-4 flex-col gap-2 rounded-xl"
+            onClick={() => navigate("/training")}
+            data-testid="hso-training"
+          >
+            <Video className="w-5 h-5" />
+            <span className="text-sm">Training Videos</span>
+          </Button>
+          <Button
+            variant="outline"
+            className="h-auto py-4 flex-col gap-2 rounded-xl"
+            onClick={() => navigate("/offers")}
+            data-testid="hso-offers"
+          >
+            <Bell className="w-5 h-5" />
+            <span className="text-sm">Announcements</span>
+          </Button>
+        </div>
       </div>
     </Layout>
   );

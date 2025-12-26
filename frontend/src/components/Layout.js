@@ -17,6 +17,9 @@ import {
   Menu,
   User,
   ChevronRight,
+  Bell,
+  Video,
+  Award,
 } from "lucide-react";
 
 const roleLabels = {
@@ -52,12 +55,18 @@ const Layout = ({ children, title }) => {
           { icon: Home, label: "Dashboard", path: "/supervisor" },
           { icon: Users, label: "Team", path: "/manager/users" },
           { icon: FileText, label: "Reports", path: "/manager/reports" },
+          { icon: Bell, label: "Offers", path: "/offers" },
+          { icon: Video, label: "Training", path: "/training" },
+          { icon: Award, label: "Performers", path: "/performers" },
         ];
       case "manager":
         return [
           { icon: Home, label: "Dashboard", path: "/manager" },
           { icon: Users, label: "Users", path: "/manager/users" },
           { icon: FileText, label: "Reports", path: "/manager/reports" },
+          { icon: Bell, label: "Offers", path: "/offers" },
+          { icon: Video, label: "Training", path: "/training" },
+          { icon: Award, label: "Performers", path: "/performers" },
         ];
       default:
         return [];
@@ -122,7 +131,7 @@ const Layout = ({ children, title }) => {
 
       {/* Desktop Sidebar */}
       {!isMobile && (
-        <aside className="fixed left-0 top-16 bottom-0 w-64 border-r border-border/60 bg-card p-4 hidden lg:block">
+        <aside className="fixed left-0 top-16 bottom-0 w-64 border-r border-border/60 bg-card p-4 hidden lg:block overflow-y-auto">
           <nav className="space-y-1">
             {navItems.map((item) => {
               const Icon = item.icon;
