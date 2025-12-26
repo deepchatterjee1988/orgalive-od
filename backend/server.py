@@ -132,35 +132,23 @@ class ProductResponse(BaseModel):
     created_at: str
 
 # Health Survey Models
+class SurveyPurpose(str, Enum):
+    NONE = "none"
+    TEST = "test"
+    PRODUCT = "product"
+    COURSE = "course"
+
 class HealthSurveyCreate(BaseModel):
-    name: str
-    phone: str
-    age: int
-    camp_date: str
-    camp_area: str
-    blood_pressure: Optional[str] = None
-    heart_rate: Optional[int] = None
-    weight: Optional[float] = None
-    height: Optional[float] = None
-    notes: Optional[str] = None
-    follow_up_required: bool = False
-    follow_up_date: Optional[str] = None
+    purpose: SurveyPurpose
+    name: Optional[str] = None
+    amount: Optional[float] = None
 
 class HealthSurveyResponse(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str
-    name: str
-    phone: str
-    age: int
-    camp_date: str
-    camp_area: str
-    blood_pressure: Optional[str] = None
-    heart_rate: Optional[int] = None
-    weight: Optional[float] = None
-    height: Optional[float] = None
-    notes: Optional[str] = None
-    follow_up_required: bool = False
-    follow_up_date: Optional[str] = None
+    purpose: str
+    name: Optional[str] = None
+    amount: Optional[float] = None
     created_by: str
     created_by_name: str
     created_at: str
