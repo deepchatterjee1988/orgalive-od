@@ -60,7 +60,7 @@ const PointManagement = () => {
     try {
       await axios.post(`${API_URL}/admin/points/assign`, {
         user_id: assignForm.user_id,
-        points: parseInt(assignForm.points),
+        points: parseFloat(assignForm.points),
         month: assignForm.month,
         remark: assignForm.remark || null,
       }, { headers: getAuthHeader() });
@@ -82,7 +82,7 @@ const PointManagement = () => {
     }
     setSubmitting(true);
     try {
-      const points = adjustForm.isDecrease ? -Math.abs(parseInt(adjustForm.points)) : Math.abs(parseInt(adjustForm.points));
+      const points = adjustForm.isDecrease ? -Math.abs(parseFloat(adjustForm.points)) : Math.abs(parseFloat(adjustForm.points));
       await axios.post(`${API_URL}/admin/points/adjust`, {
         user_id: adjustForm.user_id,
         points: points,
@@ -147,7 +147,7 @@ const PointManagement = () => {
                   </div>
                   <div className="space-y-2">
                     <Label>Points *</Label>
-                    <Input type="number" min="1" value={assignForm.points} onChange={(e) => setAssignForm({ ...assignForm, points: e.target.value })} placeholder="Enter points" />
+                    <Input type="number" step="0.01" min="0.01" value={assignForm.points} onChange={(e) => setAssignForm({ ...assignForm, points: e.target.value })} placeholder="Enter points (e.g., 1.5)" />
                   </div>
                   <div className="space-y-2">
                     <Label>Month *</Label>
@@ -200,7 +200,7 @@ const PointManagement = () => {
                   </div>
                   <div className="space-y-2">
                     <Label>Points *</Label>
-                    <Input type="number" min="1" value={adjustForm.points} onChange={(e) => setAdjustForm({ ...adjustForm, points: e.target.value })} placeholder="Enter points" />
+                    <Input type="number" step="0.01" min="0.01" value={adjustForm.points} onChange={(e) => setAdjustForm({ ...adjustForm, points: e.target.value })} placeholder="Enter points (e.g., 0.5)" />
                   </div>
                   <div className="space-y-2">
                     <Label>Month *</Label>
@@ -249,7 +249,7 @@ const PointManagement = () => {
                             </td>
                             <td className="text-center py-3 px-4">
                               <span className={h.points >= 0 ? "text-emerald-600 font-semibold" : "text-red-600 font-semibold"}>
-                                {h.points >= 0 ? `+${h.points}` : h.points}
+                                {h.points >= 0 ? `+${h.points.toFixed(2)}` : h.points.toFixed(2)}
                               </span>
                             </td>
                             <td className="text-center py-3 px-4">{h.month}</td>
