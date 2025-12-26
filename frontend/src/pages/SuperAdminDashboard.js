@@ -26,15 +26,18 @@ const SuperAdminDashboard = () => {
 
   const fetchData = async () => {
     try {
-      const [statsRes, pointsRes] = await Promise.all([
+      const results = await Promise.allSettled([
         axios.get(`${API_URL}/dashboard/stats`, { headers: getAuthHeader() }),
         axios.get(`${API_URL}/admin/points-report`, { headers: getAuthHeader() }),
       ]);
-      setStats(statsRes.data);
-      setPointsReport(pointsRes.data);
+      
+      // Safe extraction with defaults
+      setStats(results[0].status === 'fulfilled' ? results[0].value.data : { team: { supervisors: 0, pods: 0, hsos: 0 } });
+      setPointsReport(results[1].status === 'fulfilled' ? results[1].value.data : { hso: [], pod: [], supervisor: [], totals: { today: 0, monthly: 0 } });
     } catch (error) {
       console.error("Error:", error);
-      toast.error("Failed to load dashboard data");
+      setStats({ team: { supervisors: 0, pods: 0, hsos: 0 } });
+      setPointsReport({ hso: [], pod: [], supervisor: [], totals: { today: 0, monthly: 0 } });
     } finally {
       setLoading(false);
     }
