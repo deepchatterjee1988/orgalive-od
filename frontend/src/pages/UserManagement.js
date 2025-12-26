@@ -121,7 +121,16 @@ const UserManagement = () => {
     if (!selectedUser) return [];
     if (selectedUser.role === "hso") return users.filter((u) => u.role === "pod" && u.is_active);
     if (selectedUser.role === "pod") return users.filter((u) => u.role === "supervisor" && u.is_active);
+    if (selectedUser.role === "supervisor") return users.filter((u) => u.role === "manager" && u.is_active);
     return [];
+  };
+
+  const getAssignLabel = () => {
+    if (!selectedUser) return "";
+    if (selectedUser.role === "hso") return "POD Leader";
+    if (selectedUser.role === "pod") return "Supervisor";
+    if (selectedUser.role === "supervisor") return "Leader";
+    return "";
   };
 
   if (loading) {
@@ -170,7 +179,7 @@ const UserManagement = () => {
                   <td className="text-right py-3 px-4">
                     <div className="flex justify-end gap-1">
                       <Button variant="ghost" size="sm" onClick={() => { setSelectedUser(u); setShowResetDialog(true); }} title="Reset Password" data-testid={`reset-${u.id}`}><Key className="w-4 h-4" /></Button>
-                      {(u.role === "hso" || u.role === "pod") && <Button variant="ghost" size="sm" onClick={() => { setSelectedUser(u); setShowAssignDialog(true); }} title="Assign" data-testid={`assign-${u.id}`}><Link2 className="w-4 h-4" /></Button>}
+                      {(u.role === "hso" || u.role === "pod" || u.role === "supervisor") && <Button variant="ghost" size="sm" onClick={() => { setSelectedUser(u); setShowAssignDialog(true); }} title="Assign" data-testid={`assign-${u.id}`}><Link2 className="w-4 h-4" /></Button>}
                       {u.role !== "super_admin" && <Button variant="ghost" size="sm" onClick={() => handleToggleActive(u)} title={u.is_active ? "Deactivate" : "Activate"} className={u.is_active ? "text-destructive" : "text-emerald-600"} data-testid={`toggle-${u.id}`}>{u.is_active ? <ToggleRight className="w-4 h-4" /> : <ToggleLeft className="w-4 h-4" />}</Button>}
                     </div>
                   </td>
@@ -190,9 +199,9 @@ const UserManagement = () => {
 
         {/* Assign Dialog */}
         <Dialog open={showAssignDialog} onOpenChange={setShowAssignDialog}>
-          <DialogContent><DialogHeader><DialogTitle>Assign {selectedUser?.name} to {selectedUser?.role === "hso" ? "POD" : "Supervisor"}</DialogTitle></DialogHeader>
+          <DialogContent><DialogHeader><DialogTitle>Assign {selectedUser?.name} to {getAssignLabel()}</DialogTitle></DialogHeader>
             <div className="space-y-4 mt-4">
-              {getAssignableTargets().length === 0 ? <p className="text-muted-foreground text-center py-4">No {selectedUser?.role === "hso" ? "POD leaders" : "Supervisors"} available</p> : (
+              {getAssignableTargets().length === 0 ? <p className="text-muted-foreground text-center py-4">No {getAssignLabel()}s available</p> : (
                 <div className="space-y-2">{getAssignableTargets().map((target) => (<Button key={target.id} variant="outline" className="w-full justify-start" onClick={() => handleAssign(target.id)} data-testid={`assign-to-${target.id}`}><Users className="w-4 h-4 mr-2" />{target.name}</Button>))}</div>
               )}
             </div>
