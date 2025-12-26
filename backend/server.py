@@ -826,31 +826,66 @@ async def get_my_target(current_user: dict = Depends(get_current_user)):
 # ============== MONTH CLOSING SYSTEM ==============
 @api_router.post("/admin/month/close")
 async def close_month(data: MonthCloseRequest, current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
-    """Admin closes a month - archives data, does NOT delete"""
+    """Admin closes a month - snapshots data, resets points for new month"""
     # Check if month is already closed
     existing = await db.closed_months.find_one({"month": data.month}, {"_id": 0})
     if existing:
         raise HTTPException(status_code=400, detail=f"Month {data.month} is already closed")
     
-    # Archive current month's points to history (for reporting)
     start_of_month = data.month + "-01"
     end_of_month = data.month + "-31"
     
-    # Count affected records
-    points_count = await db.points.count_documents({"date": {"$gte": start_of_month, "$lte": end_of_month}})
+    # 1. SNAPSHOT: Calculate total points for each user and save to month_snapshots
+    all_users = await db.users.find(
+        {"role": {"$in": ["hso", "pod", "supervisor", "manager"]}, "is_active": True},
+        {"_id": 0, "id": 1, "name": 1, "role": 1}
+    ).to_list(500)
     
-    # Record month closure
+    snapshots_created = 0
+    for user in all_users:
+        # Calculate total points for this user in this month
+        points_pipeline = [
+            {"$match": {"user_id": user["id"], "date": {"$gte": start_of_month, "$lte": end_of_month}}},
+            {"$group": {"_id": None, "total": {"$sum": "$points"}}}
+        ]
+        points_result = await db.points.aggregate(points_pipeline).to_list(1)
+        total_points = points_result[0]["total"] if points_result else 0.0
+        
+        # Get target for this user
+        target = await db.targets.find_one({"user_id": user["id"], "month": data.month}, {"_id": 0})
+        target_points = target["target_points"] if target else 0.0
+        
+        # Create snapshot record
+        snapshot = {
+            "id": str(uuid.uuid4()),
+            "user_id": user["id"],
+            "user_name": user["name"],
+            "role": user["role"],
+            "month": data.month,
+            "total_points": total_points,
+            "target_points": target_points,
+            "closed_by": current_user["id"],
+            "closed_by_name": current_user["name"],
+            "created_at": datetime.now(timezone.utc).isoformat()
+        }
+        await db.month_snapshots.insert_one(snapshot)
+        snapshots_created += 1
+    
+    # 2. Record month closure
     close_record = {
         "id": str(uuid.uuid4()),
         "month": data.month,
         "closed_by": current_user["id"],
         "closed_by_name": current_user["name"],
         "closed_at": datetime.now(timezone.utc).isoformat(),
-        "total_users_affected": points_count
+        "total_users_affected": snapshots_created
     }
     await db.closed_months.insert_one(close_record)
     
-    return {"message": f"Month {data.month} closed successfully", "records_archived": points_count}
+    # 3. Note: Points in db.points remain for historical queries
+    # Dashboards will filter by current month, so closed month data is archived
+    
+    return {"message": f"Month {data.month} closed successfully", "users_snapshot": snapshots_created}
 
 @api_router.get("/admin/month/closed")
 async def get_closed_months(current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
