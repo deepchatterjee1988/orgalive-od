@@ -26,19 +26,25 @@ const PODDashboard = () => {
 
   const fetchData = async () => {
     try {
-      const [statsRes, teamRes, offersRes, performersRes] = await Promise.all([
+      const results = await Promise.allSettled([
         axios.get(`${API_URL}/dashboard/stats`, { headers: getAuthHeader() }),
         axios.get(`${API_URL}/pod/team-points`, { headers: getAuthHeader() }),
         axios.get(`${API_URL}/offers`, { headers: getAuthHeader() }),
         axios.get(`${API_URL}/performers`, { headers: getAuthHeader() }),
       ]);
-      setStats(statsRes.data);
-      setTeamPoints(teamRes.data);
-      setOffers(offersRes.data);
-      setPerformers(performersRes.data.slice(0, 3));
+      
+      // Safe extraction with defaults
+      setStats(results[0].status === 'fulfilled' ? results[0].value.data : { follow_ups_today: 0 });
+      setTeamPoints(results[1].status === 'fulfilled' ? results[1].value.data : { team: [], pod_aggregate: { today_total: 0, monthly_total: 0, target: 80, hso_count: 0 } });
+      setOffers(results[2].status === 'fulfilled' ? results[2].value.data : []);
+      setPerformers(results[3].status === 'fulfilled' ? (results[3].value.data || []).slice(0, 3) : []);
     } catch (error) {
       console.error("Error:", error);
-      toast.error("Failed to load dashboard data");
+      // Set safe defaults on error
+      setStats({ follow_ups_today: 0 });
+      setTeamPoints({ team: [], pod_aggregate: { today_total: 0, monthly_total: 0, target: 80, hso_count: 0 } });
+      setOffers([]);
+      setPerformers([]);
     } finally {
       setLoading(false);
     }
