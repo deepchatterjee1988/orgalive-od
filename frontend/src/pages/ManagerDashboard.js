@@ -15,6 +15,9 @@ import {
   UserPlus,
   FileText,
   Download,
+  Bell,
+  Video,
+  Award,
 } from "lucide-react";
 import {
   BarChart,
@@ -37,6 +40,7 @@ const ManagerDashboard = () => {
   const navigate = useNavigate();
   const [stats, setStats] = useState(null);
   const [pointsSummary, setPointsSummary] = useState([]);
+  const [performers, setPerformers] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -45,12 +49,14 @@ const ManagerDashboard = () => {
 
   const fetchData = async () => {
     try {
-      const [statsRes, pointsRes] = await Promise.all([
+      const [statsRes, pointsRes, performersRes] = await Promise.all([
         axios.get(`${API_URL}/dashboard/stats`, { headers: getAuthHeader() }),
         axios.get(`${API_URL}/points/summary`, { headers: getAuthHeader() }),
+        axios.get(`${API_URL}/performers/latest`, { headers: getAuthHeader() }),
       ]);
       setStats(statsRes.data);
       setPointsSummary(pointsRes.data);
+      setPerformers(performersRes.data);
     } catch (error) {
       console.error("Error fetching data:", error);
       toast.error("Failed to load dashboard data");
@@ -136,6 +142,46 @@ const ManagerDashboard = () => {
           />
         </div>
 
+        {/* Quick Admin Actions */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <Button
+            variant="outline"
+            className="h-auto py-4 flex-col gap-2 rounded-xl"
+            onClick={() => navigate("/offers")}
+            data-testid="manage-offers-btn"
+          >
+            <Bell className="w-5 h-5" />
+            <span className="text-sm">Manage Offers</span>
+          </Button>
+          <Button
+            variant="outline"
+            className="h-auto py-4 flex-col gap-2 rounded-xl"
+            onClick={() => navigate("/training")}
+            data-testid="manage-training-btn"
+          >
+            <Video className="w-5 h-5" />
+            <span className="text-sm">Training Videos</span>
+          </Button>
+          <Button
+            variant="outline"
+            className="h-auto py-4 flex-col gap-2 rounded-xl"
+            onClick={() => navigate("/performers")}
+            data-testid="manage-performers-btn"
+          >
+            <Award className="w-5 h-5" />
+            <span className="text-sm">Performers</span>
+          </Button>
+          <Button
+            variant="outline"
+            className="h-auto py-4 flex-col gap-2 rounded-xl"
+            onClick={() => navigate("/manager/reports")}
+            data-testid="export-reports-btn"
+          >
+            <FileText className="w-5 h-5" />
+            <span className="text-sm">Reports</span>
+          </Button>
+        </div>
+
         {/* Activity Summary */}
         <div className="grid md:grid-cols-2 gap-4">
           <Card className="card-shadow animate-fade-in stagger-2">
@@ -180,6 +226,36 @@ const ManagerDashboard = () => {
             </CardContent>
           </Card>
         </div>
+
+        {/* Performers of the Month Preview */}
+        {performers.length > 0 && (
+          <Card className="card-shadow animate-fade-in stagger-2">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Award className="w-5 h-5 text-amber-500" />
+                Current Performers of the Month
+              </CardTitle>
+              <Button variant="ghost" size="sm" onClick={() => navigate("/performers")}>
+                Manage
+              </Button>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {performers.map((p) => (
+                  <div
+                    key={p.id}
+                    className="p-4 rounded-xl bg-gradient-to-br from-amber-50 to-amber-100 border border-amber-200 text-center"
+                  >
+                    <Award className="w-8 h-8 mx-auto text-amber-500 mb-2" />
+                    <p className="font-bold">{p.user_name}</p>
+                    <p className="text-xs text-amber-700 uppercase">{p.role}</p>
+                    <p className="text-sm text-muted-foreground mt-1">{p.total_points} points</p>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {/* Charts Row */}
         <div className="grid md:grid-cols-2 gap-6">
