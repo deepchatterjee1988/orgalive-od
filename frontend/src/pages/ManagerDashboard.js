@@ -19,7 +19,7 @@ const ManagerDashboard = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    document.title = "Orgalive Health - Manager Dashboard";
+    document.title = "Orgalive Health - Leader Dashboard";
     fetchData();
   }, []);
 
@@ -37,7 +37,7 @@ const ManagerDashboard = () => {
   };
 
   if (loading) {
-    return <Layout title="Manager Dashboard"><div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div></div></Layout>;
+    return <Layout title="Leader Dashboard"><div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div></div></Layout>;
   }
 
   const roleDistribution = [
@@ -47,10 +47,10 @@ const ManagerDashboard = () => {
   ];
 
   return (
-    <Layout title="Manager Dashboard">
+    <Layout title="Leader Dashboard">
       <div className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 animate-fade-in">
-          <div><h2 className="text-2xl md:text-3xl font-bold tracking-tight">Manager Dashboard</h2><p className="text-muted-foreground mt-1">Performance overview (Read-only)</p></div>
+          <div><h2 className="text-2xl md:text-3xl font-bold tracking-tight">Leader Dashboard</h2><p className="text-muted-foreground mt-1">Performance overview (Read-only)</p></div>
           <Button variant="outline" onClick={() => navigate("/admin/reports")} data-testid="manager-reports-btn"><FileText className="w-4 h-4 mr-2" />View Reports</Button>
         </div>
 
@@ -103,7 +103,7 @@ const ManagerDashboard = () => {
           </CardContent>
         </Card>
 
-        <p className="text-center text-muted-foreground text-sm">Note: Manager role has read-only access to performance dashboards. For administrative actions, contact Super Admin.</p>
+        <p className="text-center text-muted-foreground text-sm">Note: Leader role has read-only access to performance dashboards. For administrative actions, contact Super Admin.</p>
       </div>
     </Layout>
   );
