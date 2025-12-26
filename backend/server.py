@@ -976,50 +976,49 @@ async def get_team_tree(current_user: dict = Depends(get_current_user)):
         supervisor_node = await build_supervisor_node(current_user, start_of_month)
         return {"tree": [supervisor_node], "role": "supervisor"}
     
-    # Manager/Leader: sees Supervisor → POD → HSO tree
+    # Leader (Manager): sees Supervisor → POD → HSO tree under them
     if role == UserRole.MANAGER.value:
-        supervisors = await db.users.find(
-            {"role": "supervisor", "is_active": True},
-            {"_id": 0, "id": 1, "name": 1}
-        ).to_list(100)
-        tree = []
-        for sup in supervisors:
-            sup_node = await build_supervisor_node(sup, start_of_month)
-            tree.append(sup_node)
-        return {"tree": tree, "role": "manager"}
+        leader_node = await build_leader_node(current_user, start_of_month)
+        return {"tree": [leader_node], "role": "manager"}
     
-    # Super Admin: sees full organisation tree
+    # Super Admin: sees full Leader → Supervisor → POD → HSO tree
     if role == UserRole.SUPER_ADMIN.value:
-        # Get all supervisors with their trees
-        supervisors = await db.users.find(
-            {"role": "supervisor", "is_active": True},
+        tree = []
+        
+        # Get all Leaders with their trees
+        leaders = await db.users.find(
+            {"role": "manager", "is_active": True},
             {"_id": 0, "id": 1, "name": 1}
         ).to_list(100)
+        for leader in leaders:
+            leader_node = await build_leader_node(leader, start_of_month)
+            tree.append(leader_node)
+        
+        # Get unassigned Supervisors (no leader)
+        unassigned_supervisors = await db.users.find(
+            {"role": "supervisor", "is_active": True, "$or": [{"leader_id": None}, {"leader_id": ""}, {"leader_id": {"$exists": False}}]},
+            {"_id": 0, "id": 1, "name": 1}
+        ).to_list(100)
+        for sup in unassigned_supervisors:
+            sup_node = await build_supervisor_node(sup, start_of_month)
+            sup_node["unassigned"] = True
+            tree.append(sup_node)
         
         # Get unassigned PODs (no supervisor)
         unassigned_pods = await db.users.find(
             {"role": "pod", "is_active": True, "$or": [{"supervisor_id": None}, {"supervisor_id": ""}]},
             {"_id": 0, "id": 1, "name": 1}
         ).to_list(100)
+        for pod in unassigned_pods:
+            pod_node = await build_pod_node(pod, start_of_month)
+            pod_node["unassigned"] = True
+            tree.append(pod_node)
         
         # Get unassigned HSOs (no pod)
         unassigned_hsos = await db.users.find(
             {"role": "hso", "is_active": True, "$or": [{"pod_id": None}, {"pod_id": ""}]},
             {"_id": 0, "id": 1, "name": 1}
         ).to_list(100)
-        
-        tree = []
-        for sup in supervisors:
-            sup_node = await build_supervisor_node(sup, start_of_month)
-            tree.append(sup_node)
-        
-        # Add unassigned PODs
-        for pod in unassigned_pods:
-            pod_node = await build_pod_node(pod, start_of_month)
-            pod_node["unassigned"] = True
-            tree.append(pod_node)
-        
-        # Add unassigned HSOs
         for hso in unassigned_hsos:
             hso_node = await build_hso_node(hso, start_of_month)
             hso_node["unassigned"] = True
