@@ -647,8 +647,12 @@ class HSO_API_Tester:
         self.test_survey_operations()
         self.test_booking_operations()
         self.test_points_system()
+        self.test_pod_team_points()
         self.test_dashboard_stats()
         self.test_user_management()
+        self.test_offers_module()
+        self.test_training_videos_module()
+        self.test_performers_module()
         self.test_reports_export()
         self.test_attendance_tracking()
         
