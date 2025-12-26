@@ -1,32 +1,15 @@
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { Button } from "./ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "./ui/dropdown-menu";
-import {
-  Home,
-  ClipboardList,
-  Calendar,
-  Users,
-  FileText,
-  LogOut,
-  Menu,
-  User,
-  ChevronRight,
-  Bell,
-  Video,
-  Award,
-} from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
+import { Home, ClipboardList, Calendar, Users, FileText, LogOut, Menu, User, ChevronRight, Bell, Video, Award, Package, CalendarCheck, Settings } from "lucide-react";
 
 const roleLabels = {
   hso: "Health Screening Officer",
   pod: "POD Leader",
   supervisor: "Supervisor",
   manager: "Manager",
+  super_admin: "Super Admin",
 };
 
 const Layout = ({ children, title }) => {
@@ -41,20 +24,20 @@ const Layout = ({ children, title }) => {
           { icon: Home, label: "Dashboard", path: "/hso" },
           { icon: ClipboardList, label: "Survey", path: "/hso/survey" },
           { icon: Calendar, label: "Booking", path: "/hso/booking" },
-          { icon: FileText, label: "My Work", path: "/hso/my-surveys" },
+          { icon: CalendarCheck, label: "Follow-ups", path: "/hso/follow-ups" },
         ];
       case "pod":
         return [
           { icon: Home, label: "Dashboard", path: "/pod" },
           { icon: ClipboardList, label: "Survey", path: "/hso/survey" },
           { icon: Calendar, label: "Booking", path: "/hso/booking" },
-          { icon: FileText, label: "Records", path: "/hso/my-surveys" },
+          { icon: CalendarCheck, label: "Follow-ups", path: "/hso/follow-ups" },
         ];
       case "supervisor":
         return [
           { icon: Home, label: "Dashboard", path: "/supervisor" },
-          { icon: Users, label: "Team", path: "/manager/users" },
-          { icon: FileText, label: "Reports", path: "/manager/reports" },
+          { icon: CalendarCheck, label: "Follow-ups", path: "/hso/follow-ups" },
+          { icon: FileText, label: "Reports", path: "/admin/reports" },
           { icon: Bell, label: "Offers", path: "/offers" },
           { icon: Video, label: "Training", path: "/training" },
           { icon: Award, label: "Performers", path: "/performers" },
@@ -62,8 +45,17 @@ const Layout = ({ children, title }) => {
       case "manager":
         return [
           { icon: Home, label: "Dashboard", path: "/manager" },
-          { icon: Users, label: "Users", path: "/manager/users" },
-          { icon: FileText, label: "Reports", path: "/manager/reports" },
+          { icon: FileText, label: "Reports", path: "/admin/reports" },
+          { icon: Bell, label: "Offers", path: "/offers" },
+          { icon: Video, label: "Training", path: "/training" },
+          { icon: Award, label: "Performers", path: "/performers" },
+        ];
+      case "super_admin":
+        return [
+          { icon: Home, label: "Dashboard", path: "/admin" },
+          { icon: Users, label: "Users", path: "/admin/users" },
+          { icon: Package, label: "Products", path: "/admin/products" },
+          { icon: FileText, label: "Reports", path: "/admin/reports" },
           { icon: Bell, label: "Offers", path: "/offers" },
           { icon: Video, label: "Training", path: "/training" },
           { icon: Award, label: "Performers", path: "/performers" },
@@ -78,18 +70,15 @@ const Layout = ({ children, title }) => {
 
   return (
     <div className={`min-h-screen bg-background ${isMobile ? "pb-20" : ""}`}>
-      {/* Header */}
       <header className="sticky top-0 z-40 glass border-b border-border/60">
         <div className="flex items-center justify-between px-4 md:px-6 h-16">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-primary flex items-center justify-center">
-              <span className="text-white font-bold text-lg">H</span>
+              <span className="text-white font-bold text-lg">O</span>
             </div>
             <div className="hidden sm:block">
-              <h1 className="font-semibold text-foreground">HSO Portal</h1>
-              <p className="text-xs text-muted-foreground">
-                {roleLabels[user?.role] || "User"}
-              </p>
+              <h1 className="font-semibold text-foreground">Orgalive Health</h1>
+              <p className="text-xs text-muted-foreground">{roleLabels[user?.role] || "User"}</p>
             </div>
           </div>
 
@@ -115,12 +104,9 @@ const Layout = ({ children, title }) => {
               <div className="px-2 py-1.5 border-b">
                 <p className="font-medium">{user?.name}</p>
                 <p className="text-xs text-muted-foreground">{user?.mobile}</p>
+                <p className="text-xs text-primary font-medium mt-1">{roleLabels[user?.role]}</p>
               </div>
-              <DropdownMenuItem
-                onClick={logout}
-                className="text-destructive cursor-pointer"
-                data-testid="logout-btn"
-              >
+              <DropdownMenuItem onClick={logout} className="text-destructive cursor-pointer" data-testid="logout-btn">
                 <LogOut className="w-4 h-4 mr-2" />
                 Logout
               </DropdownMenuItem>
@@ -129,7 +115,6 @@ const Layout = ({ children, title }) => {
         </div>
       </header>
 
-      {/* Desktop Sidebar */}
       {!isMobile && (
         <aside className="fixed left-0 top-16 bottom-0 w-64 border-r border-border/60 bg-card p-4 hidden lg:block overflow-y-auto">
           <nav className="space-y-1">
@@ -140,12 +125,8 @@ const Layout = ({ children, title }) => {
                 <button
                   key={item.path}
                   onClick={() => navigate(item.path)}
-                  data-testid={`nav-${item.label.toLowerCase().replace(" ", "-")}`}
-                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${
-                    isActive
-                      ? "bg-primary text-primary-foreground"
-                      : "text-muted-foreground hover:bg-secondary hover:text-secondary-foreground"
-                  }`}
+                  data-testid={`nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
+                  className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-200 ${isActive ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-secondary hover:text-secondary-foreground"}`}
                 >
                   <Icon className="w-5 h-5" />
                   <span className="font-medium">{item.label}</span>
@@ -156,28 +137,22 @@ const Layout = ({ children, title }) => {
         </aside>
       )}
 
-      {/* Main Content */}
       <main className={`${!isMobile ? "lg:ml-64" : ""}`}>
         <div className="p-4 md:p-6 lg:p-8 max-w-7xl mx-auto">{children}</div>
       </main>
 
-      {/* Mobile Bottom Navigation */}
       {isMobile && (
         <nav className="bottom-nav" data-testid="mobile-nav">
           <div className="flex justify-around py-2">
-            {navItems.map((item) => {
+            {navItems.slice(0, 4).map((item) => {
               const Icon = item.icon;
               const isActive = location.pathname === item.path;
               return (
                 <button
                   key={item.path}
                   onClick={() => navigate(item.path)}
-                  data-testid={`mobile-nav-${item.label.toLowerCase().replace(" ", "-")}`}
-                  className={`flex flex-col items-center gap-1 px-4 py-2 rounded-lg transition-colors ${
-                    isActive
-                      ? "text-primary"
-                      : "text-muted-foreground"
-                  }`}
+                  data-testid={`mobile-nav-${item.label.toLowerCase().replace(/\s+/g, "-")}`}
+                  className={`flex flex-col items-center gap-1 px-4 py-2 rounded-lg transition-colors ${isActive ? "text-primary" : "text-muted-foreground"}`}
                 >
                   <Icon className={`w-5 h-5 ${isActive ? "text-primary" : ""}`} />
                   <span className="text-xs font-medium">{item.label}</span>

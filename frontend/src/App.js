@@ -6,11 +6,14 @@ import HSODashboard from "./pages/HSODashboard";
 import PODDashboard from "./pages/PODDashboard";
 import SupervisorDashboard from "./pages/SupervisorDashboard";
 import ManagerDashboard from "./pages/ManagerDashboard";
+import SuperAdminDashboard from "./pages/SuperAdminDashboard";
 import SurveyForm from "./pages/SurveyForm";
 import BookingForm from "./pages/BookingForm";
 import MySurveys from "./pages/MySurveys";
 import MyBookings from "./pages/MyBookings";
+import FollowUps from "./pages/FollowUps";
 import UserManagement from "./pages/UserManagement";
+import ProductMaster from "./pages/ProductMaster";
 import Reports from "./pages/Reports";
 import OffersPage from "./pages/OffersPage";
 import TrainingPage from "./pages/TrainingPage";
@@ -63,6 +66,8 @@ const RoleBasedRedirect = () => {
       return <Navigate to="/supervisor" replace />;
     case "manager":
       return <Navigate to="/manager" replace />;
+    case "super_admin":
+      return <Navigate to="/admin" replace />;
     default:
       return <Navigate to="/login" replace />;
   }
@@ -77,118 +82,32 @@ function App() {
           <Route path="/" element={<RoleBasedRedirect />} />
           
           {/* HSO Routes */}
-          <Route
-            path="/hso"
-            element={
-              <ProtectedRoute allowedRoles={["hso"]}>
-                <HSODashboard />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/hso/survey"
-            element={
-              <ProtectedRoute allowedRoles={["hso", "pod"]}>
-                <SurveyForm />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/hso/booking"
-            element={
-              <ProtectedRoute allowedRoles={["hso", "pod"]}>
-                <BookingForm />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/hso/my-surveys"
-            element={
-              <ProtectedRoute allowedRoles={["hso", "pod"]}>
-                <MySurveys />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/hso/my-bookings"
-            element={
-              <ProtectedRoute allowedRoles={["hso", "pod"]}>
-                <MyBookings />
-              </ProtectedRoute>
-            }
-          />
+          <Route path="/hso" element={<ProtectedRoute allowedRoles={["hso"]}><HSODashboard /></ProtectedRoute>} />
+          <Route path="/hso/survey" element={<ProtectedRoute allowedRoles={["hso", "pod"]}><SurveyForm /></ProtectedRoute>} />
+          <Route path="/hso/booking" element={<ProtectedRoute allowedRoles={["hso", "pod"]}><BookingForm /></ProtectedRoute>} />
+          <Route path="/hso/my-surveys" element={<ProtectedRoute allowedRoles={["hso", "pod"]}><MySurveys /></ProtectedRoute>} />
+          <Route path="/hso/my-bookings" element={<ProtectedRoute allowedRoles={["hso", "pod"]}><MyBookings /></ProtectedRoute>} />
+          <Route path="/hso/follow-ups" element={<ProtectedRoute allowedRoles={["hso", "pod", "supervisor", "super_admin"]}><FollowUps /></ProtectedRoute>} />
           
           {/* POD Routes */}
-          <Route
-            path="/pod"
-            element={
-              <ProtectedRoute allowedRoles={["pod"]}>
-                <PODDashboard />
-              </ProtectedRoute>
-            }
-          />
+          <Route path="/pod" element={<ProtectedRoute allowedRoles={["pod"]}><PODDashboard /></ProtectedRoute>} />
           
           {/* Supervisor Routes */}
-          <Route
-            path="/supervisor"
-            element={
-              <ProtectedRoute allowedRoles={["supervisor"]}>
-                <SupervisorDashboard />
-              </ProtectedRoute>
-            }
-          />
+          <Route path="/supervisor" element={<ProtectedRoute allowedRoles={["supervisor"]}><SupervisorDashboard /></ProtectedRoute>} />
           
           {/* Manager Routes */}
-          <Route
-            path="/manager"
-            element={
-              <ProtectedRoute allowedRoles={["manager"]}>
-                <ManagerDashboard />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/manager/users"
-            element={
-              <ProtectedRoute allowedRoles={["manager", "supervisor"]}>
-                <UserManagement />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/manager/reports"
-            element={
-              <ProtectedRoute allowedRoles={["manager", "supervisor"]}>
-                <Reports />
-              </ProtectedRoute>
-            }
-          />
+          <Route path="/manager" element={<ProtectedRoute allowedRoles={["manager"]}><ManagerDashboard /></ProtectedRoute>} />
           
-          {/* Common Routes - Offers, Training, Performers */}
-          <Route
-            path="/offers"
-            element={
-              <ProtectedRoute allowedRoles={["hso", "pod", "supervisor", "manager"]}>
-                <OffersPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/training"
-            element={
-              <ProtectedRoute allowedRoles={["hso", "pod", "supervisor", "manager"]}>
-                <TrainingPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/performers"
-            element={
-              <ProtectedRoute allowedRoles={["hso", "pod", "supervisor", "manager"]}>
-                <PerformersPage />
-              </ProtectedRoute>
-            }
-          />
+          {/* Super Admin Routes */}
+          <Route path="/admin" element={<ProtectedRoute allowedRoles={["super_admin"]}><SuperAdminDashboard /></ProtectedRoute>} />
+          <Route path="/admin/users" element={<ProtectedRoute allowedRoles={["super_admin"]}><UserManagement /></ProtectedRoute>} />
+          <Route path="/admin/products" element={<ProtectedRoute allowedRoles={["super_admin"]}><ProductMaster /></ProtectedRoute>} />
+          <Route path="/admin/reports" element={<ProtectedRoute allowedRoles={["supervisor", "manager", "super_admin"]}><Reports /></ProtectedRoute>} />
+          
+          {/* Common Routes */}
+          <Route path="/offers" element={<ProtectedRoute allowedRoles={["hso", "pod", "supervisor", "manager", "super_admin"]}><OffersPage /></ProtectedRoute>} />
+          <Route path="/training" element={<ProtectedRoute allowedRoles={["hso", "pod", "supervisor", "manager", "super_admin"]}><TrainingPage /></ProtectedRoute>} />
+          <Route path="/performers" element={<ProtectedRoute allowedRoles={["hso", "pod", "supervisor", "manager", "super_admin"]}><PerformersPage /></ProtectedRoute>} />
         </Routes>
       </BrowserRouter>
       <Toaster position="top-center" richColors />
