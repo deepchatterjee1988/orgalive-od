@@ -684,12 +684,26 @@ async def get_assignable_users(current_user: dict = Depends(require_roles(UserRo
 # ============== BOOKINGS ==============
 @api_router.get("/follow-ups")
 async def get_follow_ups(current_user: dict = Depends(get_current_user)):
-    """Follow-ups - returns empty since new survey model doesn't have follow-up fields"""
+    """Get follow-ups from surveys with follow_up_required=True"""
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    next_week = (datetime.now(timezone.utc) + timedelta(days=7)).strftime("%Y-%m-%d")
+    
+    subordinate_ids = await get_all_subordinate_ids(current_user)
+    query = {"follow_up_required": True, "follow_up_date": {"$lte": next_week}}
+    if subordinate_ids:
+        query["created_by"] = {"$in": subordinate_ids}
+    
+    all_follow_ups = await db.surveys.find(query, {"_id": 0}).sort("follow_up_date", 1).to_list(500)
+    
+    todays = [f for f in all_follow_ups if f.get("follow_up_date") == today]
+    upcoming = [f for f in all_follow_ups if f.get("follow_up_date") and f["follow_up_date"] > today]
+    overdue = [f for f in all_follow_ups if f.get("follow_up_date") and f["follow_up_date"] < today]
+    
     return {
-        "today": [],
-        "upcoming": [],
-        "overdue": [],
-        "total_count": 0
+        "today": todays,
+        "upcoming": upcoming,
+        "overdue": overdue,
+        "total_count": len(all_follow_ups)
     }
 
 # ============== BOOKINGS ==============
