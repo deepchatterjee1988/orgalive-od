@@ -24,15 +24,18 @@ const SupervisorDashboard = () => {
 
   const fetchData = async () => {
     try {
-      const [statsRes, teamRes] = await Promise.all([
+      const results = await Promise.allSettled([
         axios.get(`${API_URL}/dashboard/stats`, { headers: getAuthHeader() }),
         axios.get(`${API_URL}/supervisor/team-points`, { headers: getAuthHeader() }),
       ]);
-      setStats(statsRes.data);
-      setTeamPoints(teamRes.data);
+      
+      // Safe extraction with defaults
+      setStats(results[0].status === 'fulfilled' ? results[0].value.data : { team: { hsos: 0 }, follow_ups_today: 0 });
+      setTeamPoints(results[1].status === 'fulfilled' ? results[1].value.data : { team: [], supervisor_aggregate: { today_total: 0, monthly_total: 0, target: 400, pod_count: 0 } });
     } catch (error) {
       console.error("Error:", error);
-      toast.error("Failed to load dashboard data");
+      setStats({ team: { hsos: 0 }, follow_ups_today: 0 });
+      setTeamPoints({ team: [], supervisor_aggregate: { today_total: 0, monthly_total: 0, target: 400, pod_count: 0 } });
     } finally {
       setLoading(false);
     }
