@@ -104,6 +104,7 @@ function App() {
           <Route path="/admin" element={<ProtectedRoute allowedRoles={["super_admin"]}><SuperAdminDashboard /></ProtectedRoute>} />
           <Route path="/admin/users" element={<ProtectedRoute allowedRoles={["super_admin"]}><UserManagement /></ProtectedRoute>} />
           <Route path="/admin/products" element={<ProtectedRoute allowedRoles={["super_admin"]}><ProductMaster /></ProtectedRoute>} />
+          <Route path="/admin/points" element={<ProtectedRoute allowedRoles={["super_admin"]}><PointManagement /></ProtectedRoute>} />
           <Route path="/admin/reports" element={<ProtectedRoute allowedRoles={["supervisor", "manager", "super_admin"]}><Reports /></ProtectedRoute>} />
           
           {/* Common Routes */}
