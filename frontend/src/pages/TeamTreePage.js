@@ -187,7 +187,7 @@ const TeamTreePage = () => {
                   <Target className="w-5 h-5 text-emerald-600" />
                 </div>
                 <div>
-                  <p className="text-2xl font-bold">{stats.totalPoints}</p>
+                  <p className="text-2xl font-bold">{stats.totalPoints.toFixed(2)}</p>
                   <p className="text-xs text-muted-foreground">Monthly Points</p>
                 </div>
               </div>
