@@ -8,9 +8,9 @@ import SupervisorDashboard from "./pages/SupervisorDashboard";
 import ManagerDashboard from "./pages/ManagerDashboard";
 import SuperAdminDashboard from "./pages/SuperAdminDashboard";
 import SurveyForm from "./pages/SurveyForm";
-import BookingForm from "./pages/BookingForm";
+// import BookingForm from "./pages/BookingForm"; // Hidden
 import MySurveys from "./pages/MySurveys";
-import MyBookings from "./pages/MyBookings";
+// import MyBookings from "./pages/MyBookings"; // Hidden
 import FollowUps from "./pages/FollowUps";
 import UserManagement from "./pages/UserManagement";
 import ProductMaster from "./pages/ProductMaster";

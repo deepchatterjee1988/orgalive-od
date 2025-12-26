@@ -7,7 +7,7 @@ import StatCard from "../components/StatCard";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { toast } from "sonner";
-import { Users, TrendingUp, FileText, ClipboardList, Calendar } from "lucide-react";
+import { Users, TrendingUp, FileText, ClipboardList } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from "recharts";
 
 const COLORS = ["hsl(166, 91%, 20%)", "hsl(24, 95%, 53%)", "hsl(166, 76%, 50%)"];
@@ -66,14 +66,10 @@ const ManagerDashboard = () => {
           <Card className="card-shadow animate-fade-in stagger-2">
             <CardHeader><CardTitle className="text-lg">Today's Activity</CardTitle></CardHeader>
             <CardContent>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div className="p-4 rounded-xl bg-primary/5 border border-primary/10">
                   <div className="flex items-center gap-2 text-primary mb-2"><ClipboardList className="w-5 h-5" /><span className="font-medium">Surveys</span></div>
                   <p className="text-3xl font-bold">{stats?.today?.surveys || 0}</p>
-                </div>
-                <div className="p-4 rounded-xl bg-accent/5 border border-accent/10">
-                  <div className="flex items-center gap-2 text-accent mb-2"><Calendar className="w-5 h-5" /><span className="font-medium">Bookings</span></div>
-                  <p className="text-3xl font-bold">{stats?.today?.bookings || 0}</p>
                 </div>
               </div>
             </CardContent>
@@ -82,9 +78,8 @@ const ManagerDashboard = () => {
           <Card className="card-shadow animate-fade-in stagger-2">
             <CardHeader><CardTitle className="text-lg">Monthly Activity</CardTitle></CardHeader>
             <CardContent>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-4">
                 <div className="p-4 rounded-xl bg-secondary"><p className="text-sm text-muted-foreground mb-1">Total Surveys</p><p className="text-3xl font-bold">{stats?.monthly?.surveys || 0}</p></div>
-                <div className="p-4 rounded-xl bg-secondary"><p className="text-sm text-muted-foreground mb-1">Total Bookings</p><p className="text-3xl font-bold">{stats?.monthly?.bookings || 0}</p></div>
               </div>
             </CardContent>
           </Card>
