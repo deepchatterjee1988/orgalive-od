@@ -79,11 +79,11 @@ const HSODashboard = () => {
             <div className="grid grid-cols-2 gap-4 mb-4">
               <div className="p-4 rounded-xl bg-accent/10 border border-accent/20 text-center">
                 <p className="text-sm text-muted-foreground">Today</p>
-                <p className="text-3xl font-bold text-accent">{myPoints?.today_points || 0}</p>
+                <p className="text-3xl font-bold text-accent">{(myPoints?.today_points || 0).toFixed(2)}</p>
               </div>
               <div className="p-4 rounded-xl bg-primary/10 border border-primary/20 text-center">
                 <p className="text-sm text-muted-foreground">This Month</p>
-                <p className="text-3xl font-bold text-primary">{myPoints?.monthly_points || 0}</p>
+                <p className="text-3xl font-bold text-primary">{(myPoints?.monthly_points || 0).toFixed(2)}</p>
               </div>
             </div>
             <div className="space-y-2">
