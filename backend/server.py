@@ -519,7 +519,7 @@ async def create_survey(survey: HealthSurveyCreate, current_user: dict = Depends
     }
     await db.surveys.insert_one(survey_doc)
     await mark_attendance(current_user["id"], current_user["name"], "survey")
-    await add_points(current_user["id"], current_user["name"], "survey_submitted", 5)
+    # Survey submission = 0 points (points only via admin)
     return HealthSurveyResponse(**{k: v for k, v in survey_doc.items() if k != "_id"})
 
 @api_router.get("/surveys", response_model=List[HealthSurveyResponse])
