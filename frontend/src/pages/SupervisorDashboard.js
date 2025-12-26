@@ -64,8 +64,8 @@ const SupervisorDashboard = () => {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard title="Total PODs" value={supervisorAggregate.pod_count || 0} icon={Users} color="primary" delay={100} />
           <StatCard title="Total HSOs" value={stats?.team?.hsos || 0} icon={Users} color="accent" delay={200} />
-          <StatCard title="Today's Points" value={supervisorAggregate.today_total || 0} icon={Target} color="success" delay={300} />
-          <StatCard title="Monthly Points" value={supervisorAggregate.monthly_total || 0} icon={Target} color="warning" delay={400} />
+          <StatCard title="Today's Points" value={(supervisorAggregate.today_total || 0).toFixed(2)} icon={Target} color="success" delay={300} />
+          <StatCard title="Monthly Points" value={(supervisorAggregate.monthly_total || 0).toFixed(2)} icon={Target} color="warning" delay={400} />
         </div>
 
         {/* Target Progress */}
@@ -74,7 +74,7 @@ const SupervisorDashboard = () => {
           <CardContent>
             <div className="space-y-4">
               <div className="flex justify-between items-end">
-                <div><p className="text-4xl font-bold">{supervisorAggregate.monthly_total || 0}</p><p className="text-sm text-muted-foreground">of {supervisorAggregate.target || 400} points target</p></div>
+                <div><p className="text-4xl font-bold">{(supervisorAggregate.monthly_total || 0).toFixed(2)}</p><p className="text-sm text-muted-foreground">of {supervisorAggregate.target || 400} points target</p></div>
                 <div className="text-right"><p className="text-3xl font-semibold text-primary">{progressPercent.toFixed(0)}%</p><p className="text-xs text-muted-foreground">achieved</p></div>
               </div>
               <div className="w-full bg-secondary rounded-full h-4"><div className="bg-primary h-4 rounded-full transition-all duration-500" style={{ width: `${progressPercent}%` }} /></div>
@@ -95,8 +95,8 @@ const SupervisorDashboard = () => {
                       <tr key={pod.user_id} className="border-b last:border-0 hover:bg-muted/30">
                         <td className="py-3 px-4 font-medium">{pod.user_name}</td>
                         <td className="text-center py-3 px-4">{pod.hso_count}</td>
-                        <td className="text-center py-3 px-4"><span className="px-3 py-1 bg-accent/10 text-accent rounded-full font-semibold">{pod.today_points}</span></td>
-                        <td className="text-center py-3 px-4"><span className="px-3 py-1 bg-primary/10 text-primary rounded-full font-semibold">{pod.monthly_points}</span></td>
+                        <td className="text-center py-3 px-4"><span className="px-3 py-1 bg-accent/10 text-accent rounded-full font-semibold">{(pod.today_points || 0).toFixed(2)}</span></td>
+                        <td className="text-center py-3 px-4"><span className="px-3 py-1 bg-primary/10 text-primary rounded-full font-semibold">{(pod.monthly_points || 0).toFixed(2)}</span></td>
                       </tr>
                     ))}
                   </tbody>
