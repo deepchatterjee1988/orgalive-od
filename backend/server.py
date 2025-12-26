@@ -899,6 +899,53 @@ async def check_month_closed(month: str, current_user: dict = Depends(get_curren
     existing = await db.closed_months.find_one({"month": month}, {"_id": 0})
     return {"month": month, "is_closed": existing is not None}
 
+@api_router.get("/admin/month/report/{month}")
+async def get_month_report(month: str, role: Optional[str] = None, current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
+    """Get month report data - uses snapshots for closed months, live data for open"""
+    is_closed = await db.closed_months.find_one({"month": month}, {"_id": 0})
+    
+    if is_closed:
+        # Return snapshots for closed months
+        query = {"month": month}
+        if role and role != "all":
+            query["role"] = role
+        snapshots = await db.month_snapshots.find(query, {"_id": 0}).sort("user_name", 1).to_list(500)
+        return {"month": month, "is_closed": True, "data": snapshots}
+    else:
+        # Calculate live data for open months
+        query = {"is_active": True}
+        if role and role != "all":
+            query["role"] = role
+        else:
+            query["role"] = {"$in": ["hso", "pod", "supervisor", "manager"]}
+        
+        users = await db.users.find(query, {"_id": 0, "id": 1, "name": 1, "role": 1}).to_list(500)
+        start_of_month = month + "-01"
+        end_of_month = month + "-31"
+        
+        results = []
+        for user in users:
+            points_pipeline = [
+                {"$match": {"user_id": user["id"], "date": {"$gte": start_of_month, "$lte": end_of_month}}},
+                {"$group": {"_id": None, "total": {"$sum": "$points"}}}
+            ]
+            points_result = await db.points.aggregate(points_pipeline).to_list(1)
+            total_points = points_result[0]["total"] if points_result else 0.0
+            
+            target = await db.targets.find_one({"user_id": user["id"], "month": month}, {"_id": 0})
+            target_points = target["target_points"] if target else 0.0
+            
+            results.append({
+                "user_id": user["id"],
+                "user_name": user["name"],
+                "role": user["role"],
+                "month": month,
+                "total_points": total_points,
+                "target_points": target_points
+            })
+        
+        return {"month": month, "is_closed": False, "data": results}
+
 # ============== POINT REPORT DOWNLOAD ==============
 @api_router.get("/admin/reports/download")
 async def download_point_report(month: str, role: Optional[str] = None, current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
