@@ -233,44 +233,91 @@ class HSO_API_Tester:
             self.log_test("Create booking as HSO", False, "Booking creation failed")
 
     def test_points_system(self):
-        """Test points system (should be hidden from HSO)"""
+        """Test points system (should be hidden from HSO and POD)"""
         print("\n🎯 Testing points system...")
         
-        # HSO should NOT be able to access points
+        # HSO should NOT be able to access points summary
         success, response = self.test_api_endpoint(
             'GET', 'points/summary', 403,
             headers=self.get_auth_header('hso'),
-            description="HSO access to points (should fail)"
+            description="HSO access to points summary (should fail)"
         )
         
         if success:  # Success here means we got 403 as expected
-            self.log_test("HSO points access restriction", True)
+            self.log_test("HSO points summary access restriction", True)
         else:
-            self.log_test("HSO points access restriction", False, "HSO can access points (security issue)")
+            self.log_test("HSO points summary access restriction", False, "HSO can access points summary (security issue)")
         
-        # POD should be able to access points
+        # POD should NOT be able to access points summary
         success, response = self.test_api_endpoint(
-            'GET', 'points/summary', 200,
+            'GET', 'points/summary', 403,
             headers=self.get_auth_header('pod'),
-            description="POD access to points"
+            description="POD access to points summary (should fail)"
         )
         
-        if success:
-            self.log_test("POD points access", True)
+        if success:  # Success here means we got 403 as expected
+            self.log_test("POD points summary access restriction", True)
         else:
-            self.log_test("POD points access", False, "POD cannot access points")
+            self.log_test("POD points summary access restriction", False, "POD can access points summary (security issue)")
         
-        # Supervisor should be able to access points
+        # Supervisor should be able to access points summary
         success, response = self.test_api_endpoint(
             'GET', 'points/summary', 200,
             headers=self.get_auth_header('supervisor'),
-            description="Supervisor access to points"
+            description="Supervisor access to points summary"
         )
         
         if success:
-            self.log_test("Supervisor points access", True)
+            self.log_test("Supervisor points summary access", True)
         else:
-            self.log_test("Supervisor points access", False, "Supervisor cannot access points")
+            self.log_test("Supervisor points summary access", False, "Supervisor cannot access points summary")
+        
+        # Manager should be able to access points summary
+        success, response = self.test_api_endpoint(
+            'GET', 'points/summary', 200,
+            headers=self.get_auth_header('manager'),
+            description="Manager access to points summary"
+        )
+        
+        if success:
+            self.log_test("Manager points summary access", True)
+        else:
+            self.log_test("Manager points summary access", False, "Manager cannot access points summary")
+
+    def test_pod_team_points(self):
+        """Test POD team points endpoint"""
+        print("\n👥 Testing POD team points...")
+        
+        # POD should be able to access team points
+        success, response = self.test_api_endpoint(
+            'GET', 'pod/team-points', 200,
+            headers=self.get_auth_header('pod'),
+            description="POD access to team points"
+        )
+        
+        if success and 'team' in response and 'pod_aggregate' in response:
+            self.log_test("POD team points access", True)
+            
+            # Check structure
+            pod_agg = response.get('pod_aggregate', {})
+            if 'today_total' in pod_agg and 'monthly_total' in pod_agg:
+                self.log_test("POD team points structure", True)
+            else:
+                self.log_test("POD team points structure", False, "Missing required fields")
+        else:
+            self.log_test("POD team points access", False, "Cannot access team points or invalid structure")
+        
+        # HSO should NOT be able to access POD team points
+        success, response = self.test_api_endpoint(
+            'GET', 'pod/team-points', 403,
+            headers=self.get_auth_header('hso'),
+            description="HSO access to POD team points (should fail)"
+        )
+        
+        if success:  # Success means we got 403 as expected
+            self.log_test("HSO POD team points restriction", True)
+        else:
+            self.log_test("HSO POD team points restriction", False, "HSO can access POD team points")
 
     def test_dashboard_stats(self):
         """Test dashboard statistics"""
