@@ -139,16 +139,49 @@ class SurveyPurpose(str, Enum):
     COURSE = "course"
 
 class HealthSurveyCreate(BaseModel):
-    purpose: SurveyPurpose
-    name: Optional[str] = None
-    amount: Optional[float] = None
+    # Original patient details
+    patient_name: str
+    phone: str
+    age: int
+    camp_date: str
+    camp_area: str
+    # Vitals (optional)
+    blood_pressure: Optional[str] = None
+    heart_rate: Optional[int] = None
+    weight: Optional[float] = None
+    height: Optional[float] = None
+    # Notes and follow-up
+    notes: Optional[str] = None
+    follow_up_required: bool = False
+    follow_up_date: Optional[str] = None
+    # NEW: Patient Purpose Details (data capture only)
+    purpose: SurveyPurpose = SurveyPurpose.NONE
+    purpose_name: Optional[str] = None
+    purpose_amount: Optional[float] = None
+    purpose_point: Optional[float] = None
 
 class HealthSurveyResponse(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str
-    purpose: str
-    name: Optional[str] = None
-    amount: Optional[float] = None
+    # Original fields
+    patient_name: str
+    phone: str
+    age: int
+    camp_date: str
+    camp_area: str
+    blood_pressure: Optional[str] = None
+    heart_rate: Optional[int] = None
+    weight: Optional[float] = None
+    height: Optional[float] = None
+    notes: Optional[str] = None
+    follow_up_required: bool = False
+    follow_up_date: Optional[str] = None
+    # NEW: Patient Purpose Details
+    purpose: str = "none"
+    purpose_name: Optional[str] = None
+    purpose_amount: Optional[float] = None
+    purpose_point: Optional[float] = None
+    # Metadata
     created_by: str
     created_by_name: str
     created_at: str
