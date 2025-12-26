@@ -8,7 +8,7 @@ const roleLabels = {
   hso: "Health Screening Officer",
   pod: "POD Leader",
   supervisor: "Supervisor",
-  manager: "Manager",
+  manager: "Leader",
   super_admin: "Super Admin",
 };
 

@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 import { ArrowLeft, UserPlus, Users, Search, Loader2, Key, ToggleLeft, ToggleRight, Link2 } from "lucide-react";
 
-const roleLabels = { hso: "HSO", pod: "POD Leader", supervisor: "Supervisor", manager: "Manager", super_admin: "Super Admin" };
+const roleLabels = { hso: "HSO", pod: "POD Leader", supervisor: "Supervisor", manager: "Leader", super_admin: "Super Admin" };
 const roleBadgeColors = { hso: "bg-emerald-100 text-emerald-800", pod: "bg-blue-100 text-blue-800", supervisor: "bg-purple-100 text-purple-800", manager: "bg-amber-100 text-amber-800", super_admin: "bg-red-100 text-red-800" };
 
 const UserManagement = () => {
@@ -142,7 +142,7 @@ const UserManagement = () => {
                 <div className="space-y-2"><Label>Password</Label><Input type="password" value={newUser.password} onChange={(e) => setNewUser({ ...newUser, password: e.target.value })} placeholder="Enter password" data-testid="new-user-password" /></div>
                 <div className="space-y-2"><Label>Full Name</Label><Input value={newUser.name} onChange={(e) => setNewUser({ ...newUser, name: e.target.value })} placeholder="Enter full name" data-testid="new-user-name" /></div>
                 <div className="space-y-2"><Label>Mobile</Label><Input value={newUser.mobile} onChange={(e) => setNewUser({ ...newUser, mobile: e.target.value })} placeholder="Enter mobile number" data-testid="new-user-mobile" /></div>
-                <div className="space-y-2"><Label>Role</Label><Select value={newUser.role} onValueChange={(value) => setNewUser({ ...newUser, role: value })}><SelectTrigger data-testid="new-user-role"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="hso">HSO</SelectItem><SelectItem value="pod">POD Leader</SelectItem><SelectItem value="supervisor">Supervisor</SelectItem><SelectItem value="manager">Manager</SelectItem></SelectContent></Select></div>
+                <div className="space-y-2"><Label>Role</Label><Select value={newUser.role} onValueChange={(value) => setNewUser({ ...newUser, role: value })}><SelectTrigger data-testid="new-user-role"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="hso">HSO</SelectItem><SelectItem value="pod">POD Leader</SelectItem><SelectItem value="supervisor">Supervisor</SelectItem><SelectItem value="manager">Leader</SelectItem></SelectContent></Select></div>
                 <Button type="submit" className="w-full" disabled={creating} data-testid="submit-new-user">{creating ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Creating...</> : "Create User"}</Button>
               </form>
             </DialogContent>
@@ -152,7 +152,7 @@ const UserManagement = () => {
         {/* Filters */}
         <div className="flex flex-col sm:flex-row gap-4">
           <div className="relative flex-1"><Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" /><Input placeholder="Search users..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="pl-10" data-testid="search-users" /></div>
-          <Select value={roleFilter} onValueChange={setRoleFilter}><SelectTrigger className="w-40" data-testid="role-filter"><SelectValue placeholder="Filter by role" /></SelectTrigger><SelectContent><SelectItem value="all">All Roles</SelectItem><SelectItem value="hso">HSO</SelectItem><SelectItem value="pod">POD Leader</SelectItem><SelectItem value="supervisor">Supervisor</SelectItem><SelectItem value="manager">Manager</SelectItem><SelectItem value="super_admin">Super Admin</SelectItem></SelectContent></Select>
+          <Select value={roleFilter} onValueChange={setRoleFilter}><SelectTrigger className="w-40" data-testid="role-filter"><SelectValue placeholder="Filter by role" /></SelectTrigger><SelectContent><SelectItem value="all">All Roles</SelectItem><SelectItem value="hso">HSO</SelectItem><SelectItem value="pod">POD Leader</SelectItem><SelectItem value="supervisor">Supervisor</SelectItem><SelectItem value="manager">Leader</SelectItem><SelectItem value="super_admin">Super Admin</SelectItem></SelectContent></Select>
         </div>
 
         {/* Users Table */}
