@@ -207,13 +207,13 @@ class PointRecord(BaseModel):
 # Point Management Models (Admin Only)
 class ManualPointAssign(BaseModel):
     user_id: str
-    points: int
+    points: float  # Decimal points allowed
     month: str  # YYYY-MM format
     remark: Optional[str] = None
 
 class PointAdjustment(BaseModel):
     user_id: str
-    points: int  # positive = increase, negative = decrease
+    points: float  # Decimal points allowed (positive = increase, negative = decrease)
     month: str
     remark: Optional[str] = None
 
@@ -222,7 +222,7 @@ class PointHistoryResponse(BaseModel):
     id: str
     user_id: str
     user_name: str
-    points: int
+    points: float
     month: str
     action_type: str  # "assign" or "adjust"
     remark: Optional[str] = None
