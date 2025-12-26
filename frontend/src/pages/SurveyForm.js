@@ -7,44 +7,28 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../co
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
-import { Textarea } from "../components/ui/textarea";
-import { Switch } from "../components/ui/switch";
-import { Calendar } from "../components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { toast } from "sonner";
-import { format } from "date-fns";
-import { Loader2, ClipboardList, ArrowLeft, User, Phone, Calendar as CalendarIcon, MapPin } from "lucide-react";
-import { cn } from "../lib/utils";
+import { Loader2, ClipboardList, ArrowLeft } from "lucide-react";
 
 const SurveyForm = () => {
   const { getAuthHeader, API_URL } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
-  const [campDate, setCampDate] = useState(new Date());
-  const [followUpDate, setFollowUpDate] = useState(null);
-  const [formData, setFormData] = useState({ name: "", phone: "", age: "", camp_area: "", blood_pressure: "", heart_rate: "", weight: "", height: "", notes: "", follow_up_required: false });
-
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-  };
+  const [formData, setFormData] = useState({ purpose: "", name: "", amount: "" });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.name || !formData.phone || !formData.age || !formData.camp_area || !campDate) {
-      toast.error("Please fill in all required fields");
+    if (!formData.purpose) {
+      toast.error("Please select a purpose");
       return;
     }
     setLoading(true);
     try {
       const payload = {
-        ...formData,
-        age: parseInt(formData.age),
-        heart_rate: formData.heart_rate ? parseInt(formData.heart_rate) : null,
-        weight: formData.weight ? parseFloat(formData.weight) : null,
-        height: formData.height ? parseFloat(formData.height) : null,
-        camp_date: format(campDate, "yyyy-MM-dd"),
-        follow_up_date: formData.follow_up_required && followUpDate ? format(followUpDate, "yyyy-MM-dd") : null,
+        purpose: formData.purpose,
+        name: formData.name || null,
+        amount: formData.amount ? parseFloat(formData.amount) : null,
       };
       await axios.post(`${API_URL}/surveys`, payload, { headers: getAuthHeader() });
       toast.success("Survey submitted successfully!");
@@ -58,70 +42,69 @@ const SurveyForm = () => {
 
   return (
     <Layout title="New Survey">
-      <div className="max-w-2xl mx-auto">
-        <Button variant="ghost" onClick={() => navigate(-1)} className="mb-4" data-testid="back-btn"><ArrowLeft className="w-4 h-4 mr-2" />Back</Button>
+      <div className="max-w-lg mx-auto">
+        <Button variant="ghost" onClick={() => navigate(-1)} className="mb-4" data-testid="back-btn">
+          <ArrowLeft className="w-4 h-4 mr-2" />Back
+        </Button>
 
         <Card className="card-shadow animate-fade-in">
           <CardHeader>
-            <div className="flex items-center gap-3"><div className="p-3 rounded-xl bg-primary/10"><ClipboardList className="w-6 h-6 text-primary" /></div><div><CardTitle className="text-xl">Health Survey Form</CardTitle><CardDescription>Record individual health information</CardDescription></div></div>
+            <div className="flex items-center gap-3">
+              <div className="p-3 rounded-xl bg-primary/10">
+                <ClipboardList className="w-6 h-6 text-primary" />
+              </div>
+              <div>
+                <CardTitle className="text-xl">Survey Form</CardTitle>
+                <CardDescription>Record survey information</CardDescription>
+              </div>
+            </div>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-6">
-              {/* Camp Details */}
-              <div className="space-y-4">
-                <h3 className="font-medium text-sm text-muted-foreground uppercase tracking-wide">Camp / Visit Details</h3>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label>Camp Date *</Label>
-                    <Popover><PopoverTrigger asChild><Button variant="outline" className={cn("w-full justify-start text-left font-normal", !campDate && "text-muted-foreground")} data-testid="camp-date-trigger"><CalendarIcon className="mr-2 h-4 w-4" />{campDate ? format(campDate, "PPP") : "Pick a date"}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={campDate} onSelect={setCampDate} /></PopoverContent></Popover>
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="camp_area">Camp Area / Locality *</Label>
-                    <div className="relative"><MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" /><Input id="camp_area" name="camp_area" value={formData.camp_area} onChange={handleChange} placeholder="Village, Ward, Area" className="pl-10" data-testid="survey-camp-area" /></div>
-                  </div>
-                </div>
+              <div className="space-y-2">
+                <Label>Purpose *</Label>
+                <Select value={formData.purpose} onValueChange={(value) => setFormData({ ...formData, purpose: value })}>
+                  <SelectTrigger data-testid="survey-purpose">
+                    <SelectValue placeholder="Select purpose" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">None</SelectItem>
+                    <SelectItem value="test">Test</SelectItem>
+                    <SelectItem value="product">Product</SelectItem>
+                    <SelectItem value="course">Course</SelectItem>
+                  </SelectContent>
+                </Select>
               </div>
 
-              {/* Personal Info */}
-              <div className="space-y-4">
-                <h3 className="font-medium text-sm text-muted-foreground uppercase tracking-wide">Personal Information</h3>
-                <div className="space-y-2"><Label htmlFor="name">Full Name *</Label><div className="relative"><User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" /><Input id="name" name="name" value={formData.name} onChange={handleChange} placeholder="Enter patient's full name" className="pl-10 h-12" data-testid="survey-name" /></div></div>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2"><Label htmlFor="phone">Phone Number *</Label><div className="relative"><Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" /><Input id="phone" name="phone" value={formData.phone} onChange={handleChange} placeholder="10-digit number" className="pl-10 h-12" data-testid="survey-phone" /></div></div>
-                  <div className="space-y-2"><Label htmlFor="age">Age *</Label><Input id="age" name="age" type="number" value={formData.age} onChange={handleChange} placeholder="Age in years" className="h-12" data-testid="survey-age" /></div>
-                </div>
+              <div className="space-y-2">
+                <Label htmlFor="name">Name (Optional)</Label>
+                <Input
+                  id="name"
+                  value={formData.name}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  placeholder="Enter name"
+                  className="h-12"
+                  data-testid="survey-name"
+                />
               </div>
 
-              {/* Health Indicators */}
-              <div className="space-y-4">
-                <h3 className="font-medium text-sm text-muted-foreground uppercase tracking-wide">Health Indicators</h3>
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2"><Label htmlFor="blood_pressure">Blood Pressure</Label><Input id="blood_pressure" name="blood_pressure" value={formData.blood_pressure} onChange={handleChange} placeholder="e.g., 120/80" className="h-12" data-testid="survey-bp" /></div>
-                  <div className="space-y-2"><Label htmlFor="heart_rate">Heart Rate (bpm)</Label><Input id="heart_rate" name="heart_rate" type="number" value={formData.heart_rate} onChange={handleChange} placeholder="e.g., 72" className="h-12" data-testid="survey-hr" /></div>
-                  <div className="space-y-2"><Label htmlFor="weight">Weight (kg)</Label><Input id="weight" name="weight" type="number" step="0.1" value={formData.weight} onChange={handleChange} placeholder="e.g., 65.5" className="h-12" data-testid="survey-weight" /></div>
-                  <div className="space-y-2"><Label htmlFor="height">Height (cm)</Label><Input id="height" name="height" type="number" step="0.1" value={formData.height} onChange={handleChange} placeholder="e.g., 170" className="h-12" data-testid="survey-height" /></div>
-                </div>
+              <div className="space-y-2">
+                <Label htmlFor="amount">Amount (Optional)</Label>
+                <Input
+                  id="amount"
+                  type="number"
+                  step="0.01"
+                  value={formData.amount}
+                  onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
+                  placeholder="Enter amount"
+                  className="h-12"
+                  data-testid="survey-amount"
+                />
               </div>
 
-              {/* Follow-up */}
-              <div className="space-y-4">
-                <h3 className="font-medium text-sm text-muted-foreground uppercase tracking-wide">Follow-up</h3>
-                <div className="flex items-center justify-between p-4 rounded-lg bg-secondary/50">
-                  <div><Label>Follow-up Required?</Label><p className="text-sm text-muted-foreground">Mark if patient needs follow-up visit</p></div>
-                  <Switch checked={formData.follow_up_required} onCheckedChange={(checked) => setFormData({ ...formData, follow_up_required: checked })} data-testid="follow-up-switch" />
-                </div>
-                {formData.follow_up_required && (
-                  <div className="space-y-2">
-                    <Label>Follow-up Date</Label>
-                    <Popover><PopoverTrigger asChild><Button variant="outline" className={cn("w-full justify-start text-left font-normal", !followUpDate && "text-muted-foreground")} data-testid="follow-up-date-trigger"><CalendarIcon className="mr-2 h-4 w-4" />{followUpDate ? format(followUpDate, "PPP") : "Pick follow-up date"}</Button></PopoverTrigger><PopoverContent className="w-auto p-0"><Calendar mode="single" selected={followUpDate} onSelect={setFollowUpDate} disabled={(date) => date < new Date()} /></PopoverContent></Popover>
-                  </div>
-                )}
-              </div>
-
-              {/* Notes */}
-              <div className="space-y-2"><Label htmlFor="notes">Additional Notes</Label><Textarea id="notes" name="notes" value={formData.notes} onChange={handleChange} placeholder="Any additional observations..." rows={4} data-testid="survey-notes" /></div>
-
-              <Button type="submit" size="lg" className="w-full h-12 rounded-full font-semibold" disabled={loading} data-testid="survey-submit">{loading ? <><Loader2 className="w-5 h-5 mr-2 animate-spin" />Submitting...</> : "Submit Survey"}</Button>
+              <Button type="submit" size="lg" className="w-full h-12 rounded-full font-semibold" disabled={loading} data-testid="survey-submit">
+                {loading ? <><Loader2 className="w-5 h-5 mr-2 animate-spin" />Submitting...</> : "Submit Survey"}
+              </Button>
             </form>
           </CardContent>
         </Card>
