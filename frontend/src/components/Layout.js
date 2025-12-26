@@ -59,6 +59,7 @@ const Layout = ({ children, title }) => {
           { icon: Users, label: "Users", path: "/admin/users" },
           { icon: GitBranch, label: "Team Tree", path: "/team-tree" },
           { icon: Package, label: "Products", path: "/admin/products" },
+          { icon: Target, label: "Points", path: "/admin/points" },
           { icon: FileText, label: "Reports", path: "/admin/reports" },
           { icon: Bell, label: "Offers", path: "/offers" },
           { icon: Video, label: "Training", path: "/training" },
