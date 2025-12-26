@@ -5,7 +5,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Home, ClipboardList, Calendar, Users, FileText, LogOut, Menu, User, ChevronRight, Bell, Video, Award, Package, CalendarCheck, Settings, GitBranch, Target } from "lucide-react";
 
 const roleLabels = {
-  hso: "Health Screening Officer",
+  hso: "Health Service Officer",
   pod: "POD Leader",
   supervisor: "Supervisor",
   manager: "Leader",
