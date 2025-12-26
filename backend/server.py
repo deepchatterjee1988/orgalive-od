@@ -267,11 +267,11 @@ class PerformerResponse(BaseModel):
     user_name: str
     role: str
     month: str
-    rank: int
-    total_points: int
+    rank: int = 0
+    total_points: int = 0
     photo_url: Optional[str] = None
     badge: Optional[str] = None
-    created_at: str
+    created_at: str = ""
 
 class UserAssignment(BaseModel):
     user_id: str
@@ -934,13 +934,24 @@ async def create_performer(performer: PerformerCreate, current_user: dict = Depe
 
 @api_router.get("/performers", response_model=List[PerformerResponse])
 async def get_performers(month: Optional[str] = None, role: Optional[str] = None, current_user: dict = Depends(get_current_user)):
-    query = {}
-    if month:
-        query["month"] = month
-    if role:
-        query["role"] = role
-    performers = await db.performers.find(query, {"_id": 0}).sort([("month", -1), ("rank", 1)]).to_list(100)
-    return [PerformerResponse(**p) for p in performers]
+    try:
+        query = {}
+        if month:
+            query["month"] = month
+        if role:
+            query["role"] = role
+        performers = await db.performers.find(query, {"_id": 0}).sort([("month", -1), ("rank", 1)]).to_list(100)
+        result = []
+        for p in performers:
+            # Ensure required fields have defaults
+            p.setdefault("rank", 0)
+            p.setdefault("total_points", 0)
+            p.setdefault("created_at", "")
+            result.append(PerformerResponse(**p))
+        return result
+    except Exception as e:
+        logger.error(f"Error fetching performers: {e}")
+        return []
 
 @api_router.get("/performers/top10")
 async def get_top10_performers(month: str, current_user: dict = Depends(get_current_user)):
