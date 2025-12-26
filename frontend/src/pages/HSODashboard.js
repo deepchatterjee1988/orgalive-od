@@ -25,19 +25,25 @@ const HSODashboard = () => {
 
   const fetchData = async () => {
     try {
-      const [statsRes, pointsRes, offersRes, performersRes] = await Promise.all([
+      const results = await Promise.allSettled([
         axios.get(`${API_URL}/dashboard/stats`, { headers: getAuthHeader() }),
         axios.get(`${API_URL}/my-points`, { headers: getAuthHeader() }),
         axios.get(`${API_URL}/offers`, { headers: getAuthHeader() }),
         axios.get(`${API_URL}/performers`, { headers: getAuthHeader() }),
       ]);
-      setStats(statsRes.data);
-      setMyPoints(pointsRes.data);
-      setOffers(offersRes.data);
-      setPerformers(performersRes.data.slice(0, 3));
+      
+      // Safe extraction with defaults
+      setStats(results[0].status === 'fulfilled' ? results[0].value.data : { today: { surveys: 0 }, follow_ups_today: 0 });
+      setMyPoints(results[1].status === 'fulfilled' ? results[1].value.data : { today_points: 0, monthly_points: 0, target: 20 });
+      setOffers(results[2].status === 'fulfilled' ? results[2].value.data : []);
+      setPerformers(results[3].status === 'fulfilled' ? (results[3].value.data || []).slice(0, 3) : []);
     } catch (error) {
       console.error("Error:", error);
-      toast.error("Failed to load dashboard data");
+      // Set safe defaults on error
+      setStats({ today: { surveys: 0 }, follow_ups_today: 0 });
+      setMyPoints({ today_points: 0, monthly_points: 0, target: 20 });
+      setOffers([]);
+      setPerformers([]);
     } finally {
       setLoading(false);
     }
