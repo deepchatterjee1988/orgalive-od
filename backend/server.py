@@ -199,7 +199,7 @@ class PointRecord(BaseModel):
     user_id: str
     user_name: str
     activity_type: str
-    points: int
+    points: float  # Decimal points
     date: str
     booking_id: Optional[str] = None
     created_at: str
