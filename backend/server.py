@@ -549,7 +549,106 @@ async def get_surveys(current_user: dict = Depends(get_current_user)):
     surveys = await db.surveys.find(query, {"_id": 0}).sort("created_at", -1).to_list(1000)
     return [HealthSurveyResponse(**s) for s in surveys]
 
-# ============== FOLLOW-UP MANAGEMENT ==============
+# ============== ADMIN POINT MANAGEMENT ==============
+@api_router.post("/admin/points/assign")
+async def assign_points(data: ManualPointAssign, current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
+    """Admin manually assigns points to HSO or POD"""
+    user = await db.users.find_one({"id": data.user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user["role"] not in [UserRole.HSO.value, UserRole.POD.value]:
+        raise HTTPException(status_code=400, detail="Points can only be assigned to HSO or POD")
+    
+    # Add to points collection
+    point_record = {
+        "id": str(uuid.uuid4()),
+        "user_id": data.user_id,
+        "user_name": user["name"],
+        "activity_type": "admin_assign",
+        "points": data.points,
+        "date": data.month + "-01",  # First day of month
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.points.insert_one(point_record)
+    
+    # Save to history for audit
+    history_record = {
+        "id": str(uuid.uuid4()),
+        "user_id": data.user_id,
+        "user_name": user["name"],
+        "points": data.points,
+        "month": data.month,
+        "action_type": "assign",
+        "remark": data.remark,
+        "created_by": current_user["id"],
+        "created_by_name": current_user["name"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.point_history.insert_one(history_record)
+    
+    return {"message": f"Assigned {data.points} points to {user['name']}", "record_id": point_record["id"]}
+
+@api_router.post("/admin/points/adjust")
+async def adjust_points(data: PointAdjustment, current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
+    """Admin adjusts (increase/decrease) points for a user"""
+    user = await db.users.find_one({"id": data.user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user["role"] not in [UserRole.HSO.value, UserRole.POD.value]:
+        raise HTTPException(status_code=400, detail="Points can only be adjusted for HSO or POD")
+    
+    # Add adjustment to points collection
+    point_record = {
+        "id": str(uuid.uuid4()),
+        "user_id": data.user_id,
+        "user_name": user["name"],
+        "activity_type": "admin_adjust",
+        "points": data.points,
+        "date": data.month + "-01",
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.points.insert_one(point_record)
+    
+    # Save to history
+    history_record = {
+        "id": str(uuid.uuid4()),
+        "user_id": data.user_id,
+        "user_name": user["name"],
+        "points": data.points,
+        "month": data.month,
+        "action_type": "adjust",
+        "remark": data.remark,
+        "created_by": current_user["id"],
+        "created_by_name": current_user["name"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.point_history.insert_one(history_record)
+    
+    action = "increased" if data.points > 0 else "decreased"
+    return {"message": f"Points {action} by {abs(data.points)} for {user['name']}", "record_id": point_record["id"]}
+
+@api_router.get("/admin/points/history")
+async def get_point_history(month: Optional[str] = None, user_id: Optional[str] = None, current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
+    """Get point assignment/adjustment history"""
+    query = {}
+    if month:
+        query["month"] = month
+    if user_id:
+        query["user_id"] = user_id
+    
+    history = await db.point_history.find(query, {"_id": 0}).sort("created_at", -1).to_list(500)
+    return history
+
+@api_router.get("/admin/points/users")
+async def get_assignable_users(current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
+    """Get list of HSO and POD users for point assignment"""
+    users = await db.users.find(
+        {"role": {"$in": ["hso", "pod"]}, "is_active": True},
+        {"_id": 0, "id": 1, "name": 1, "role": 1}
+    ).to_list(500)
+    return users
+
+# ============== BOOKINGS ==============
 @api_router.get("/follow-ups")
 async def get_follow_ups(current_user: dict = Depends(get_current_user)):
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
