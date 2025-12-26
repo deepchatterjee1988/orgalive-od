@@ -846,6 +846,154 @@ async def assign_user(assignment: UserAssignment, current_user: dict = Depends(r
     await db.users.update_one({"id": assignment.user_id}, {"$set": update})
     return {"message": "User assigned successfully"}
 
+# ============== HIERARCHICAL TREE VIEW (READ-ONLY) ==============
+async def get_user_stats(user_id: str, start_of_month: str):
+    """Get survey count and aggregated points for a user"""
+    survey_count = await db.surveys.count_documents({"created_by": user_id})
+    points_pipeline = [
+        {"$match": {"user_id": user_id, "date": {"$gte": start_of_month}}},
+        {"$group": {"_id": None, "total": {"$sum": "$points"}}}
+    ]
+    points_result = await db.points.aggregate(points_pipeline).to_list(1)
+    monthly_points = points_result[0]["total"] if points_result else 0
+    return {"survey_count": survey_count, "monthly_points": monthly_points}
+
+async def build_hso_node(hso: dict, start_of_month: str):
+    """Build HSO node with stats"""
+    stats = await get_user_stats(hso["id"], start_of_month)
+    return {
+        "id": hso["id"],
+        "name": hso["name"],
+        "role": "hso",
+        "survey_count": stats["survey_count"],
+        "monthly_points": stats["monthly_points"],
+        "children": []
+    }
+
+async def build_pod_node(pod: dict, start_of_month: str, include_children: bool = True):
+    """Build POD node with HSOs"""
+    stats = await get_user_stats(pod["id"], start_of_month)
+    node = {
+        "id": pod["id"],
+        "name": pod["name"],
+        "role": "pod",
+        "survey_count": stats["survey_count"],
+        "monthly_points": stats["monthly_points"],
+        "children": []
+    }
+    
+    if include_children:
+        hsos = await db.users.find(
+            {"pod_id": pod["id"], "role": "hso", "is_active": True},
+            {"_id": 0, "id": 1, "name": 1}
+        ).to_list(100)
+        for hso in hsos:
+            hso_node = await build_hso_node(hso, start_of_month)
+            node["children"].append(hso_node)
+            node["survey_count"] += hso_node["survey_count"]
+            node["monthly_points"] += hso_node["monthly_points"]
+    
+    node["assigned_count"] = len(node["children"])
+    return node
+
+async def build_supervisor_node(supervisor: dict, start_of_month: str, include_children: bool = True):
+    """Build Supervisor node with PODs"""
+    stats = await get_user_stats(supervisor["id"], start_of_month)
+    node = {
+        "id": supervisor["id"],
+        "name": supervisor["name"],
+        "role": "supervisor",
+        "survey_count": stats["survey_count"],
+        "monthly_points": stats["monthly_points"],
+        "children": []
+    }
+    
+    if include_children:
+        pods = await db.users.find(
+            {"supervisor_id": supervisor["id"], "role": "pod", "is_active": True},
+            {"_id": 0, "id": 1, "name": 1}
+        ).to_list(100)
+        for pod in pods:
+            pod_node = await build_pod_node(pod, start_of_month)
+            node["children"].append(pod_node)
+            node["survey_count"] += pod_node["survey_count"]
+            node["monthly_points"] += pod_node["monthly_points"]
+    
+    node["assigned_count"] = len(node["children"])
+    return node
+
+@api_router.get("/team-tree")
+async def get_team_tree(current_user: dict = Depends(get_current_user)):
+    """Hierarchical tree view based on role"""
+    start_of_month = datetime.now(timezone.utc).replace(day=1).strftime("%Y-%m-%d")
+    role = current_user["role"]
+    
+    if role == UserRole.HSO.value:
+        raise HTTPException(status_code=403, detail="HSOs cannot view team tree")
+    
+    # POD: sees HSOs under them
+    if role == UserRole.POD.value:
+        pod_node = await build_pod_node(current_user, start_of_month)
+        return {"tree": [pod_node], "role": "pod"}
+    
+    # Supervisor: sees POD → HSO tree
+    if role == UserRole.SUPERVISOR.value:
+        supervisor_node = await build_supervisor_node(current_user, start_of_month)
+        return {"tree": [supervisor_node], "role": "supervisor"}
+    
+    # Manager/Leader: sees Supervisor → POD → HSO tree
+    if role == UserRole.MANAGER.value:
+        supervisors = await db.users.find(
+            {"role": "supervisor", "is_active": True},
+            {"_id": 0, "id": 1, "name": 1}
+        ).to_list(100)
+        tree = []
+        for sup in supervisors:
+            sup_node = await build_supervisor_node(sup, start_of_month)
+            tree.append(sup_node)
+        return {"tree": tree, "role": "manager"}
+    
+    # Super Admin: sees full organisation tree
+    if role == UserRole.SUPER_ADMIN.value:
+        # Get all supervisors with their trees
+        supervisors = await db.users.find(
+            {"role": "supervisor", "is_active": True},
+            {"_id": 0, "id": 1, "name": 1}
+        ).to_list(100)
+        
+        # Get unassigned PODs (no supervisor)
+        unassigned_pods = await db.users.find(
+            {"role": "pod", "is_active": True, "$or": [{"supervisor_id": None}, {"supervisor_id": ""}]},
+            {"_id": 0, "id": 1, "name": 1}
+        ).to_list(100)
+        
+        # Get unassigned HSOs (no pod)
+        unassigned_hsos = await db.users.find(
+            {"role": "hso", "is_active": True, "$or": [{"pod_id": None}, {"pod_id": ""}]},
+            {"_id": 0, "id": 1, "name": 1}
+        ).to_list(100)
+        
+        tree = []
+        for sup in supervisors:
+            sup_node = await build_supervisor_node(sup, start_of_month)
+            tree.append(sup_node)
+        
+        # Add unassigned PODs
+        for pod in unassigned_pods:
+            pod_node = await build_pod_node(pod, start_of_month)
+            pod_node["unassigned"] = True
+            tree.append(pod_node)
+        
+        # Add unassigned HSOs
+        for hso in unassigned_hsos:
+            hso_node = await build_hso_node(hso, start_of_month)
+            hso_node["unassigned"] = True
+            tree.append(hso_node)
+        
+        return {"tree": tree, "role": "super_admin"}
+    
+    return {"tree": [], "role": role}
+
 # ============== OFFERS (SUPER ADMIN creates, all view) ==============
 @api_router.post("/offers", response_model=OfferResponse, status_code=201)
 async def create_offer(offer: OfferCreate, current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
