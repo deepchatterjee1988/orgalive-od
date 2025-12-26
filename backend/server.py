@@ -204,6 +204,32 @@ class PointRecord(BaseModel):
     booking_id: Optional[str] = None
     created_at: str
 
+# Point Management Models (Admin Only)
+class ManualPointAssign(BaseModel):
+    user_id: str
+    points: int
+    month: str  # YYYY-MM format
+    remark: Optional[str] = None
+
+class PointAdjustment(BaseModel):
+    user_id: str
+    points: int  # positive = increase, negative = decrease
+    month: str
+    remark: Optional[str] = None
+
+class PointHistoryResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    user_id: str
+    user_name: str
+    points: int
+    month: str
+    action_type: str  # "assign" or "adjust"
+    remark: Optional[str] = None
+    created_by: str
+    created_by_name: str
+    created_at: str
+
 # Offers
 class OfferCreate(BaseModel):
     title: str
