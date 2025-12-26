@@ -69,8 +69,8 @@ const PODDashboard = () => {
         {/* POD Aggregate Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <StatCard title="Team HSOs" value={podAggregate.hso_count || 0} icon={Users} color="primary" delay={100} />
-          <StatCard title="Today's Points" value={podAggregate.today_total || 0} icon={Target} color="accent" delay={200} />
-          <StatCard title="Monthly Points" value={podAggregate.monthly_total || 0} icon={Target} color="success" delay={300} />
+          <StatCard title="Today's Points" value={(podAggregate.today_total || 0).toFixed(2)} icon={Target} color="accent" delay={200} />
+          <StatCard title="Monthly Points" value={(podAggregate.monthly_total || 0).toFixed(2)} icon={Target} color="success" delay={300} />
           <StatCard title="Follow-ups Today" value={stats?.follow_ups_today || 0} icon={CalendarCheck} color="warning" delay={400} />
         </div>
 
@@ -80,7 +80,7 @@ const PODDashboard = () => {
           <CardContent>
             <div className="space-y-4">
               <div className="flex justify-between items-end">
-                <div><p className="text-3xl font-bold">{podAggregate.monthly_total || 0}</p><p className="text-sm text-muted-foreground">of {podAggregate.target || 80} points</p></div>
+                <div><p className="text-3xl font-bold">{(podAggregate.monthly_total || 0).toFixed(2)}</p><p className="text-sm text-muted-foreground">of {podAggregate.target || 80} points</p></div>
                 <p className="text-2xl font-semibold text-primary">{progressPercent.toFixed(0)}%</p>
               </div>
               <div className="w-full bg-secondary rounded-full h-3"><div className="bg-primary h-3 rounded-full transition-all duration-500" style={{ width: `${progressPercent}%` }} /></div>
