@@ -339,7 +339,19 @@ class HSO_API_Tester:
         """Test user management operations"""
         print("\n👥 Testing user management...")
         
-        # Only supervisor and manager should access user management
+        # POD should be able to access users (only their assigned HSOs)
+        success, response = self.test_api_endpoint(
+            'GET', 'users', 200,
+            headers=self.get_auth_header('pod'),
+            description="POD access to users"
+        )
+        
+        if success:
+            self.log_test("POD user management access", True)
+        else:
+            self.log_test("POD user management access", False, "POD cannot access user management")
+        
+        # Supervisor and manager should access user management
         for role in ['supervisor', 'manager']:
             success, response = self.test_api_endpoint(
                 'GET', 'users', 200,
@@ -363,6 +375,225 @@ class HSO_API_Tester:
             self.log_test("HSO user management restriction", True)
         else:
             self.log_test("HSO user management restriction", False, "HSO can access user management")
+
+    def test_offers_module(self):
+        """Test offers/announcements module"""
+        print("\n📢 Testing offers module...")
+        
+        # Manager should be able to create offers
+        offer_data = {
+            "title": "Test Announcement",
+            "description": "This is a test announcement for API testing",
+            "valid_from": datetime.now().strftime("%Y-%m-%d"),
+            "valid_till": (datetime.now() + timedelta(days=7)).strftime("%Y-%m-%d")
+        }
+        
+        success, response = self.test_api_endpoint(
+            'POST', 'offers', 201,
+            data=offer_data,
+            headers=self.get_auth_header('manager'),
+            description="Create offer as Manager"
+        )
+        
+        offer_id = None
+        if success:
+            offer_id = response.get('id')
+            self.log_test("Create offer as Manager", True)
+        else:
+            self.log_test("Create offer as Manager", False, "Offer creation failed")
+        
+        # All users should be able to view offers
+        for role in ['hso', 'pod', 'supervisor', 'manager']:
+            success, response = self.test_api_endpoint(
+                'GET', 'offers', 200,
+                headers=self.get_auth_header(role),
+                description=f"View offers as {role}"
+            )
+            
+            if success:
+                self.log_test(f"View offers as {role}", True)
+            else:
+                self.log_test(f"View offers as {role}", False, "Cannot view offers")
+        
+        # HSO should NOT be able to create offers
+        success, response = self.test_api_endpoint(
+            'POST', 'offers', 403,
+            data=offer_data,
+            headers=self.get_auth_header('hso'),
+            description="Create offer as HSO (should fail)"
+        )
+        
+        if success:  # Success means we got 403 as expected
+            self.log_test("HSO offer creation restriction", True)
+        else:
+            self.log_test("HSO offer creation restriction", False, "HSO can create offers")
+        
+        # Clean up - delete test offer
+        if offer_id:
+            success, response = self.test_api_endpoint(
+                'DELETE', f'offers/{offer_id}', 200,
+                headers=self.get_auth_header('manager'),
+                description="Delete test offer"
+            )
+            
+            if success:
+                self.log_test("Delete offer as Manager", True)
+            else:
+                self.log_test("Delete offer as Manager", False, "Cannot delete offer")
+
+    def test_training_videos_module(self):
+        """Test training videos module"""
+        print("\n🎥 Testing training videos module...")
+        
+        # Manager should be able to add training videos
+        video_data = {
+            "title": "Test Training Video",
+            "video_url": "https://www.youtube.com/embed/dQw4w9WgXcQ",
+            "description": "This is a test training video for API testing"
+        }
+        
+        success, response = self.test_api_endpoint(
+            'POST', 'training-videos', 201,
+            data=video_data,
+            headers=self.get_auth_header('manager'),
+            description="Add training video as Manager"
+        )
+        
+        video_id = None
+        if success:
+            video_id = response.get('id')
+            self.log_test("Add training video as Manager", True)
+        else:
+            self.log_test("Add training video as Manager", False, "Video creation failed")
+        
+        # All users should be able to view training videos
+        for role in ['hso', 'pod', 'supervisor', 'manager']:
+            success, response = self.test_api_endpoint(
+                'GET', 'training-videos', 200,
+                headers=self.get_auth_header(role),
+                description=f"View training videos as {role}"
+            )
+            
+            if success:
+                self.log_test(f"View training videos as {role}", True)
+            else:
+                self.log_test(f"View training videos as {role}", False, "Cannot view training videos")
+        
+        # HSO should NOT be able to add training videos
+        success, response = self.test_api_endpoint(
+            'POST', 'training-videos', 403,
+            data=video_data,
+            headers=self.get_auth_header('hso'),
+            description="Add training video as HSO (should fail)"
+        )
+        
+        if success:  # Success means we got 403 as expected
+            self.log_test("HSO training video creation restriction", True)
+        else:
+            self.log_test("HSO training video creation restriction", False, "HSO can add training videos")
+        
+        # Clean up - delete test video
+        if video_id:
+            success, response = self.test_api_endpoint(
+                'DELETE', f'training-videos/{video_id}', 200,
+                headers=self.get_auth_header('manager'),
+                description="Delete test training video"
+            )
+            
+            if success:
+                self.log_test("Delete training video as Manager", True)
+            else:
+                self.log_test("Delete training video as Manager", False, "Cannot delete training video")
+
+    def test_performers_module(self):
+        """Test performers of the month module"""
+        print("\n🏆 Testing performers module...")
+        
+        # Manager should be able to select performers
+        performer_data = {
+            "user_id": self.user_ids.get('hso'),  # Use HSO user ID
+            "role": "hso",
+            "month": datetime.now().strftime("%Y-%m"),
+            "badge": "Test Performer"
+        }
+        
+        success, response = self.test_api_endpoint(
+            'POST', 'performers', 201,
+            data=performer_data,
+            headers=self.get_auth_header('manager'),
+            description="Select performer as Manager"
+        )
+        
+        performer_id = None
+        if success:
+            performer_id = response.get('id')
+            self.log_test("Select performer as Manager", True)
+        else:
+            self.log_test("Select performer as Manager", False, "Performer selection failed")
+        
+        # All users should be able to view performers
+        for role in ['hso', 'pod', 'supervisor', 'manager']:
+            success, response = self.test_api_endpoint(
+                'GET', 'performers', 200,
+                headers=self.get_auth_header(role),
+                description=f"View performers as {role}"
+            )
+            
+            if success:
+                self.log_test(f"View performers as {role}", True)
+            else:
+                self.log_test(f"View performers as {role}", False, "Cannot view performers")
+        
+        # Test latest performers endpoint
+        success, response = self.test_api_endpoint(
+            'GET', 'performers/latest', 200,
+            headers=self.get_auth_header('hso'),
+            description="View latest performers"
+        )
+        
+        if success:
+            self.log_test("View latest performers", True)
+        else:
+            self.log_test("View latest performers", False, "Cannot view latest performers")
+        
+        # Manager should be able to get top performers
+        current_month = datetime.now().strftime("%Y-%m")
+        success, response = self.test_api_endpoint(
+            'GET', f'performers/top?month={current_month}', 200,
+            headers=self.get_auth_header('manager'),
+            description="Get top performers as Manager"
+        )
+        
+        if success:
+            self.log_test("Get top performers as Manager", True)
+        else:
+            self.log_test("Get top performers as Manager", False, "Cannot get top performers")
+        
+        # HSO should NOT be able to select performers
+        success, response = self.test_api_endpoint(
+            'POST', 'performers', 403,
+            data=performer_data,
+            headers=self.get_auth_header('hso'),
+            description="Select performer as HSO (should fail)"
+        )
+        
+        if success:  # Success means we got 403 as expected
+            self.log_test("HSO performer selection restriction", True)
+        else:
+            self.log_test("HSO performer selection restriction", False, "HSO can select performers")
+        
+        # Clean up - delete test performer
+        if performer_id:
+            success, response = self.test_api_endpoint(
+                'DELETE', f'performers/{performer_id}', 200,
+                headers=self.get_auth_header('manager'),
+                description="Delete test performer"
+            )
+            
+            if success:
+                self.log_test("Delete performer as Manager", True)
+            else:
+                self.log_test("Delete performer as Manager", False, "Cannot delete performer")
 
     def test_reports_export(self):
         """Test reports export functionality"""
