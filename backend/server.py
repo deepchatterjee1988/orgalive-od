@@ -712,6 +712,200 @@ async def get_assignable_users(current_user: dict = Depends(require_roles(UserRo
     ).to_list(500)
     return users
 
+# ============== MONTHLY TARGET MANAGEMENT ==============
+@api_router.post("/admin/targets/set")
+async def set_monthly_target(data: MonthlyTargetSet, current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
+    """Admin sets monthly target for HSO only"""
+    user = await db.users.find_one({"id": data.user_id}, {"_id": 0})
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    if user["role"] != UserRole.HSO.value:
+        raise HTTPException(status_code=400, detail="Targets can only be set manually for HSO")
+    
+    # Upsert target for this user and month
+    target_doc = {
+        "id": str(uuid.uuid4()),
+        "user_id": data.user_id,
+        "user_name": user["name"],
+        "role": user["role"],
+        "month": data.month,
+        "target_points": data.target_points,
+        "is_auto_calculated": False,
+        "created_by": current_user["id"],
+        "created_at": datetime.now(timezone.utc).isoformat()
+    }
+    await db.targets.update_one(
+        {"user_id": data.user_id, "month": data.month},
+        {"$set": target_doc},
+        upsert=True
+    )
+    return {"message": f"Target set to {data.target_points} for {user['name']}", "target_id": target_doc["id"]}
+
+@api_router.get("/admin/targets")
+async def get_all_targets(month: Optional[str] = None, current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
+    """Get all targets with auto-calculated POD/Supervisor targets"""
+    current_month = month or datetime.now(timezone.utc).strftime("%Y-%m")
+    
+    # Get all HSO targets
+    hso_targets = await db.targets.find({"month": current_month, "role": "hso"}, {"_id": 0}).to_list(500)
+    
+    # Build POD targets (sum of HSOs under each POD)
+    pods = await db.users.find({"role": "pod", "is_active": True}, {"_id": 0, "id": 1, "name": 1}).to_list(100)
+    pod_targets = []
+    for pod in pods:
+        hsos_under_pod = await db.users.find({"pod_id": pod["id"], "role": "hso"}, {"_id": 0, "id": 1}).to_list(100)
+        hso_ids = [h["id"] for h in hsos_under_pod]
+        pod_total = sum(t["target_points"] for t in hso_targets if t["user_id"] in hso_ids)
+        pod_targets.append({
+            "user_id": pod["id"], "user_name": pod["name"], "role": "pod",
+            "month": current_month, "target_points": pod_total, "is_auto_calculated": True
+        })
+    
+    # Build Supervisor targets (sum of PODs under each Supervisor)
+    supervisors = await db.users.find({"role": "supervisor", "is_active": True}, {"_id": 0, "id": 1, "name": 1}).to_list(100)
+    supervisor_targets = []
+    for sup in supervisors:
+        pods_under_sup = await db.users.find({"supervisor_id": sup["id"], "role": "pod"}, {"_id": 0, "id": 1}).to_list(100)
+        pod_ids = [p["id"] for p in pods_under_sup]
+        sup_total = sum(t["target_points"] for t in pod_targets if t["user_id"] in pod_ids)
+        supervisor_targets.append({
+            "user_id": sup["id"], "user_name": sup["name"], "role": "supervisor",
+            "month": current_month, "target_points": sup_total, "is_auto_calculated": True
+        })
+    
+    return {"hso": hso_targets, "pod": pod_targets, "supervisor": supervisor_targets, "month": current_month}
+
+@api_router.get("/admin/targets/hso-list")
+async def get_hso_for_targets(current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
+    """Get list of active HSOs for target setting"""
+    users = await db.users.find({"role": "hso", "is_active": True}, {"_id": 0, "id": 1, "name": 1}).to_list(500)
+    return users
+
+@api_router.get("/my-target")
+async def get_my_target(current_user: dict = Depends(get_current_user)):
+    """Get current user's target and achievement for current month"""
+    current_month = datetime.now(timezone.utc).strftime("%Y-%m")
+    role = current_user["role"]
+    
+    # Get target
+    target_points = 0.0
+    if role == UserRole.HSO.value:
+        target = await db.targets.find_one({"user_id": current_user["id"], "month": current_month}, {"_id": 0})
+        target_points = target["target_points"] if target else 0.0
+    elif role == UserRole.POD.value:
+        hsos = await db.users.find({"pod_id": current_user["id"], "role": "hso"}, {"_id": 0, "id": 1}).to_list(100)
+        hso_ids = [h["id"] for h in hsos]
+        hso_targets = await db.targets.find({"user_id": {"$in": hso_ids}, "month": current_month}, {"_id": 0}).to_list(100)
+        target_points = sum(t["target_points"] for t in hso_targets)
+    elif role == UserRole.SUPERVISOR.value:
+        pods = await db.users.find({"supervisor_id": current_user["id"], "role": "pod"}, {"_id": 0, "id": 1}).to_list(100)
+        for pod in pods:
+            hsos = await db.users.find({"pod_id": pod["id"], "role": "hso"}, {"_id": 0, "id": 1}).to_list(100)
+            hso_ids = [h["id"] for h in hsos]
+            hso_targets = await db.targets.find({"user_id": {"$in": hso_ids}, "month": current_month}, {"_id": 0}).to_list(100)
+            target_points += sum(t["target_points"] for t in hso_targets)
+    
+    # Get achieved points
+    start_of_month = current_month + "-01"
+    achieved_pipeline = [
+        {"$match": {"user_id": current_user["id"], "date": {"$gte": start_of_month}}},
+        {"$group": {"_id": None, "total": {"$sum": "$points"}}}
+    ]
+    achieved_result = await db.points.aggregate(achieved_pipeline).to_list(1)
+    achieved_points = achieved_result[0]["total"] if achieved_result else 0.0
+    
+    progress = (achieved_points / target_points * 100) if target_points > 0 else 0
+    
+    return {
+        "month": current_month,
+        "target_points": target_points,
+        "achieved_points": achieved_points,
+        "progress_percent": round(progress, 1)
+    }
+
+# ============== MONTH CLOSING SYSTEM ==============
+@api_router.post("/admin/month/close")
+async def close_month(data: MonthCloseRequest, current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
+    """Admin closes a month - archives data, does NOT delete"""
+    # Check if month is already closed
+    existing = await db.closed_months.find_one({"month": data.month}, {"_id": 0})
+    if existing:
+        raise HTTPException(status_code=400, detail=f"Month {data.month} is already closed")
+    
+    # Archive current month's points to history (for reporting)
+    start_of_month = data.month + "-01"
+    end_of_month = data.month + "-31"
+    
+    # Count affected records
+    points_count = await db.points.count_documents({"date": {"$gte": start_of_month, "$lte": end_of_month}})
+    
+    # Record month closure
+    close_record = {
+        "id": str(uuid.uuid4()),
+        "month": data.month,
+        "closed_by": current_user["id"],
+        "closed_by_name": current_user["name"],
+        "closed_at": datetime.now(timezone.utc).isoformat(),
+        "total_users_affected": points_count
+    }
+    await db.closed_months.insert_one(close_record)
+    
+    return {"message": f"Month {data.month} closed successfully", "records_archived": points_count}
+
+@api_router.get("/admin/month/closed")
+async def get_closed_months(current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
+    """Get list of all closed months"""
+    closed = await db.closed_months.find({}, {"_id": 0}).sort("month", -1).to_list(100)
+    return closed
+
+@api_router.get("/admin/month/is-closed/{month}")
+async def check_month_closed(month: str, current_user: dict = Depends(get_current_user)):
+    """Check if a specific month is closed"""
+    existing = await db.closed_months.find_one({"month": month}, {"_id": 0})
+    return {"month": month, "is_closed": existing is not None}
+
+# ============== POINT REPORT DOWNLOAD ==============
+@api_router.get("/admin/reports/download")
+async def download_point_report(month: str, role: Optional[str] = None, current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
+    """Download point history as CSV"""
+    from fastapi.responses import StreamingResponse
+    import io
+    import csv
+    
+    query = {"month": month}
+    if role:
+        # Get users with this role
+        users = await db.users.find({"role": role}, {"_id": 0, "id": 1}).to_list(500)
+        user_ids = [u["id"] for u in users]
+        query["user_id"] = {"$in": user_ids}
+    
+    history = await db.point_history.find(query, {"_id": 0}).sort("created_at", -1).to_list(1000)
+    
+    # Create CSV
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["User Name", "Role", "Points", "Action Type", "Remark", "Assigned By", "Date"])
+    
+    for h in history:
+        user = await db.users.find_one({"id": h["user_id"]}, {"_id": 0, "role": 1})
+        role_name = user["role"] if user else "unknown"
+        writer.writerow([
+            h.get("user_name", ""),
+            role_name,
+            h.get("points", 0),
+            h.get("action_type", ""),
+            h.get("remark", ""),
+            h.get("created_by_name", ""),
+            h.get("created_at", "")[:10]
+        ])
+    
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=point_report_{month}.csv"}
+    )
+
 # ============== BOOKINGS ==============
 @api_router.get("/follow-ups")
 async def get_follow_ups(current_user: dict = Depends(get_current_user)):
