@@ -15,6 +15,7 @@ const MySurveys = () => {
   const navigate = useNavigate();
   const [surveys, setSurveys] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     document.title = "Orgalive Health - My Surveys";
@@ -24,9 +25,17 @@ const MySurveys = () => {
   const fetchSurveys = async () => {
     try {
       const response = await axios.get(`${API_URL}/surveys`, { headers: getAuthHeader() });
-      setSurveys(response.data);
+      // Ensure we always have an array
+      setSurveys(Array.isArray(response.data) ? response.data : []);
+      setError(null);
     } catch (error) {
-      toast.error("Failed to load surveys");
+      console.error("Survey fetch error:", error);
+      setSurveys([]);
+      if (error.response?.status === 401) {
+        setError("Please log in to view your surveys");
+      } else {
+        setError("Unable to load surveys. Please try again.");
+      }
     } finally {
       setLoading(false);
     }
