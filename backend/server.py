@@ -967,7 +967,16 @@ async def close_month(data: MonthCloseRequest, current_user: dict = Depends(requ
         {"$set": {"current_points": 0.0}}
     )
     
-    return {"message": f"Month {data.month} closed successfully", "users_snapshot": snapshots_created}
+    # 4. SET system_state.current_active_month to NEXT month
+    year, month_num = int(data.month[:4]), int(data.month[5:7])
+    if month_num == 12:
+        next_month = f"{year + 1}-01"
+    else:
+        next_month = f"{year}-{month_num + 1:02d}"
+    
+    await set_active_month(next_month, last_closed_month=data.month)
+    
+    return {"message": f"Month {data.month} closed. Active month is now {next_month}", "users_snapshot": snapshots_created, "next_active_month": next_month}
 
 @api_router.get("/admin/month/closed")
 async def get_closed_months(current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
