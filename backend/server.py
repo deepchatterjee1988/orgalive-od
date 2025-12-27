@@ -1468,43 +1468,49 @@ async def build_hso_node(hso: dict, _unused: str = None):
         "children": []
     }
 
-async def build_pod_node(pod: dict, start_of_month: str, include_children: bool = True):
-    """Build POD node with HSOs - POD can submit surveys"""
+async def build_pod_node(pod: dict, _unused: str = None, include_children: bool = True):
+    """Build POD node with HSOs - uses simple points aggregation"""
     pod_survey_count = await get_user_survey_count(pod["id"])
-    pod_points = await get_user_points(pod["id"], start_of_month)
+    
+    # Get HSOs first to calculate aggregate points
+    hsos = []
+    if include_children:
+        hsos = await db.users.find(
+            {"pod_id": pod["id"], "role": "hso", "is_active": True},
+            {"_id": 0, "id": 1, "name": 1, "points": 1}
+        ).to_list(100)
+    
+    # Calculate POD points = own + sum of HSOs
+    pod_own_points = await get_user_points(pod["id"])
+    total_points = pod_own_points
+    
     node = {
         "id": pod["id"],
         "name": pod["name"],
         "role": "pod",
         "survey_count": pod_survey_count,
-        "monthly_points": pod_points,
+        "points": 0,  # Will be set below
         "children": []
     }
     
-    if include_children:
-        hsos = await db.users.find(
-            {"pod_id": pod["id"], "role": "hso", "is_active": True},
-            {"_id": 0, "id": 1, "name": 1}
-        ).to_list(100)
-        for hso in hsos:
-            hso_node = await build_hso_node(hso, start_of_month)
-            node["children"].append(hso_node)
-            # Aggregate: add children's surveys and points to parent
-            node["survey_count"] += hso_node["survey_count"]
-            node["monthly_points"] += hso_node["monthly_points"]
+    for hso in hsos:
+        hso_node = await build_hso_node(hso)
+        node["children"].append(hso_node)
+        node["survey_count"] += hso_node["survey_count"]
+        total_points += hso_node["points"]
     
+    node["points"] = total_points
     node["assigned_count"] = len(node["children"])
     return node
 
-async def build_supervisor_node(supervisor: dict, start_of_month: str, include_children: bool = True):
-    """Build Supervisor node with PODs - Supervisor cannot submit surveys"""
-    supervisor_points = await get_user_points(supervisor["id"], start_of_month)
+async def build_supervisor_node(supervisor: dict, _unused: str = None, include_children: bool = True):
+    """Build Supervisor node with PODs - uses simple points aggregation"""
     node = {
         "id": supervisor["id"],
         "name": supervisor["name"],
         "role": "supervisor",
-        "survey_count": 0,  # Supervisor doesn't submit surveys
-        "monthly_points": supervisor_points,
+        "survey_count": 0,
+        "points": 0,
         "children": []
     }
     
@@ -1514,24 +1520,22 @@ async def build_supervisor_node(supervisor: dict, start_of_month: str, include_c
             {"_id": 0, "id": 1, "name": 1}
         ).to_list(100)
         for pod in pods:
-            pod_node = await build_pod_node(pod, start_of_month)
+            pod_node = await build_pod_node(pod)
             node["children"].append(pod_node)
-            # Aggregate: add children's surveys and points
             node["survey_count"] += pod_node["survey_count"]
-            node["monthly_points"] += pod_node["monthly_points"]
+            node["points"] += pod_node["points"]
     
     node["assigned_count"] = len(node["children"])
     return node
 
-async def build_leader_node(leader: dict, start_of_month: str, include_children: bool = True):
-    """Build Leader node with Supervisors - Leader cannot submit surveys"""
-    leader_points = await get_user_points(leader["id"], start_of_month)
+async def build_leader_node(leader: dict, _unused: str = None, include_children: bool = True):
+    """Build Leader node with Supervisors - uses simple points aggregation"""
     node = {
         "id": leader["id"],
         "name": leader["name"],
-        "role": "manager",  # backend role stays "manager"
-        "survey_count": 0,  # Leader doesn't submit surveys
-        "monthly_points": leader_points,
+        "role": "manager",
+        "survey_count": 0,
+        "points": 0,
         "children": []
     }
     
