@@ -105,7 +105,7 @@ class HSO_API_Tester:
                 self.log_test(f"Login as {user['role']}", False, "No access token received")
                 return False
         
-        return len(self.tokens) == 4
+        return len(self.tokens) == 3
 
     def get_auth_header(self, role):
         """Get authorization header for a role"""
