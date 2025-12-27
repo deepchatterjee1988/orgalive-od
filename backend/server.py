@@ -738,21 +738,6 @@ async def adjust_points(data: PointAdjustment, current_user: dict = Depends(requ
         {"id": data.user_id},
         {"$inc": {"points": float(data.points)}}
     )
-        "user_id": data.user_id,
-        "user_name": user["name"],
-        "activity_type": "admin_adjust",
-        "points": data.points,
-        "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
-        "created_at": datetime.now(timezone.utc).isoformat()
-    }
-    await db.points.insert_one(point_record)
-    
-    # Update users.current_points (only for current month adjustments)
-    if data.month == current_month:
-        await db.users.update_one(
-            {"id": data.user_id},
-            {"$inc": {"current_points": data.points}}
-        )
     
     # Save to history
     history_record = {
@@ -760,7 +745,7 @@ async def adjust_points(data: PointAdjustment, current_user: dict = Depends(requ
         "user_id": data.user_id,
         "user_name": user["name"],
         "points": data.points,
-        "month": data.month,
+        "month": datetime.now(timezone.utc).strftime("%Y-%m"),
         "action_type": "adjust",
         "remark": data.remark,
         "created_by": current_user["id"],
@@ -770,7 +755,7 @@ async def adjust_points(data: PointAdjustment, current_user: dict = Depends(requ
     await db.point_history.insert_one(history_record)
     
     action = "increased" if data.points > 0 else "decreased"
-    return {"message": f"Points {action} by {abs(data.points)} for {user['name']}", "record_id": point_record["id"]}
+    return {"message": f"Points {action} by {abs(data.points)} for {user['name']}", "record_id": history_record["id"]}
 
 @api_router.get("/admin/points/history")
 async def get_point_history(month: Optional[str] = None, user_id: Optional[str] = None, current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
