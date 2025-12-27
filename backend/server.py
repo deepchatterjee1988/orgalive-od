@@ -676,17 +676,26 @@ async def adjust_points(data: PointAdjustment, current_user: dict = Depends(requ
     if user["role"] not in [UserRole.HSO.value, UserRole.POD.value]:
         raise HTTPException(status_code=400, detail="Points can only be adjusted for HSO or POD")
     
-    # Add adjustment to points collection
+    current_month = datetime.now(timezone.utc).strftime("%Y-%m")
+    
+    # Add adjustment to points collection with TODAY's date
     point_record = {
         "id": str(uuid.uuid4()),
         "user_id": data.user_id,
         "user_name": user["name"],
         "activity_type": "admin_adjust",
         "points": data.points,
-        "date": data.month + "-01",
+        "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
         "created_at": datetime.now(timezone.utc).isoformat()
     }
     await db.points.insert_one(point_record)
+    
+    # Update users.current_points (only for current month adjustments)
+    if data.month == current_month:
+        await db.users.update_one(
+            {"id": data.user_id},
+            {"$inc": {"current_points": data.points}}
+        )
     
     # Save to history
     history_record = {
