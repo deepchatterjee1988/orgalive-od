@@ -1455,25 +1455,16 @@ async def get_user_survey_count(user_id: str):
     """Get survey count for a user (only HSO and POD can submit surveys)"""
     return await db.surveys.count_documents({"created_by": user_id})
 
-async def get_user_points(user_id: str, start_of_month: str):
-    """Get aggregated points for a user"""
-    points_pipeline = [
-        {"$match": {"user_id": user_id, "date": {"$gte": start_of_month}}},
-        {"$group": {"_id": None, "total": {"$sum": "$points"}}}
-    ]
-    points_result = await db.points.aggregate(points_pipeline).to_list(1)
-    return points_result[0]["total"] if points_result else 0
-
-async def build_hso_node(hso: dict, start_of_month: str):
-    """Build HSO node with stats"""
+async def build_hso_node(hso: dict, _unused: str = None):
+    """Build HSO node with stats - uses simple points field"""
     survey_count = await get_user_survey_count(hso["id"])
-    monthly_points = await get_user_points(hso["id"], start_of_month)
+    points = float(hso.get("points", 0))
     return {
         "id": hso["id"],
         "name": hso["name"],
         "role": "hso",
         "survey_count": survey_count,
-        "monthly_points": monthly_points,
+        "points": points,
         "children": []
     }
 
