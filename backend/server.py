@@ -1456,9 +1456,12 @@ async def get_user_survey_count(user_id: str):
     return await db.surveys.count_documents({"created_by": user_id})
 
 async def build_hso_node(hso: dict, _unused: str = None):
-    """Build HSO node with stats - uses simple points field"""
+    """Build HSO node with stats - reads points DIRECTLY from users.points field"""
+    # Always fetch fresh points from database
+    user = await db.users.find_one({"id": hso["id"]}, {"_id": 0, "points": 1})
+    points = float(user.get("points", 0)) if user else 0.0
     survey_count = await get_user_survey_count(hso["id"])
-    points = float(hso.get("points", 0))
+    
     return {
         "id": hso["id"],
         "name": hso["name"],
@@ -1469,19 +1472,13 @@ async def build_hso_node(hso: dict, _unused: str = None):
     }
 
 async def build_pod_node(pod: dict, _unused: str = None, include_children: bool = True):
-    """Build POD node with HSOs - uses simple points aggregation"""
+    """Build POD node - aggregates points from HSOs (SINGLE SOURCE: users.points)"""
     pod_survey_count = await get_user_survey_count(pod["id"])
     
-    # Get HSOs first to calculate aggregate points
-    hsos = []
-    if include_children:
-        hsos = await db.users.find(
-            {"pod_id": pod["id"], "role": "hso", "is_active": True},
-            {"_id": 0, "id": 1, "name": 1, "points": 1}
-        ).to_list(100)
+    # Get POD's own points directly from database
+    pod_user = await db.users.find_one({"id": pod["id"]}, {"_id": 0, "points": 1})
+    pod_own_points = float(pod_user.get("points", 0)) if pod_user else 0.0
     
-    # Calculate POD points = own + sum of HSOs
-    pod_own_points = await get_user_points(pod["id"])
     total_points = pod_own_points
     
     node = {
@@ -1489,22 +1486,29 @@ async def build_pod_node(pod: dict, _unused: str = None, include_children: bool 
         "name": pod["name"],
         "role": "pod",
         "survey_count": pod_survey_count,
-        "points": 0,  # Will be set below
+        "points": 0,
         "children": []
     }
     
-    for hso in hsos:
-        hso_node = await build_hso_node(hso)
-        node["children"].append(hso_node)
-        node["survey_count"] += hso_node["survey_count"]
-        total_points += hso_node["points"]
+    if include_children:
+        # Get HSOs with their points
+        hsos = await db.users.find(
+            {"pod_id": pod["id"], "role": "hso", "is_active": True},
+            {"_id": 0, "id": 1, "name": 1, "points": 1}
+        ).to_list(100)
+        
+        for hso in hsos:
+            hso_node = await build_hso_node(hso)
+            node["children"].append(hso_node)
+            node["survey_count"] += hso_node["survey_count"]
+            total_points += hso_node["points"]  # Add HSO points to POD total
     
     node["points"] = total_points
     node["assigned_count"] = len(node["children"])
     return node
 
 async def build_supervisor_node(supervisor: dict, _unused: str = None, include_children: bool = True):
-    """Build Supervisor node with PODs - uses simple points aggregation"""
+    """Build Supervisor node - aggregates points from PODs (SINGLE SOURCE: users.points)"""
     node = {
         "id": supervisor["id"],
         "name": supervisor["name"],
@@ -1515,15 +1519,17 @@ async def build_supervisor_node(supervisor: dict, _unused: str = None, include_c
     }
     
     if include_children:
+        # Get PODs under this supervisor
         pods = await db.users.find(
             {"supervisor_id": supervisor["id"], "role": "pod", "is_active": True},
             {"_id": 0, "id": 1, "name": 1}
         ).to_list(100)
+        
         for pod in pods:
             pod_node = await build_pod_node(pod)
             node["children"].append(pod_node)
             node["survey_count"] += pod_node["survey_count"]
-            node["points"] += pod_node["points"]
+            node["points"] += pod_node["points"]  # Sum of all POD totals
     
     node["assigned_count"] = len(node["children"])
     return node
