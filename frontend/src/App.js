@@ -20,6 +20,8 @@ import TrainingPage from "./pages/TrainingPage";
 import PerformersPage from "./pages/PerformersPage";
 import TeamTreePage from "./pages/TeamTreePage";
 import PointManagement from "./pages/PointManagement";
+import SupportPage from "./pages/SupportPage";
+import AdminSupportInbox from "./pages/AdminSupportInbox";
 import "@/App.css";
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
