@@ -406,48 +406,54 @@ const PointManagement = () => {
             </Card>
           </TabsContent>
 
-          {/* Month Management Tab */}
-          <TabsContent value="month">
+          {/* Season Management Tab */}
+          <TabsContent value="season">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <Card className="card-shadow">
                 <CardHeader>
-                  <CardTitle className="text-lg flex items-center gap-2"><Lock className="w-5 h-5" />Close Month</CardTitle>
-                  <CardDescription>Archive month data. Points become read-only for closed months.</CardDescription>
+                  <CardTitle className="text-lg flex items-center gap-2"><PlayCircle className="w-5 h-5" />Start New Season</CardTitle>
+                  <CardDescription>End current season and start fresh. All data is preserved for reports.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  <div className="space-y-2">
-                    <Label>Select Month to Close</Label>
-                    <Input type="month" value={closeMonth} onChange={(e) => setCloseMonth(e.target.value)} />
-                  </div>
-                  {isMonthClosed(closeMonth) ? (
-                    <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg flex items-center gap-2 text-amber-700">
-                      <AlertTriangle className="w-5 h-5" /><span>This month is already closed</span>
+                  {activeSeason && (
+                    <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-lg">
+                      <p className="text-sm text-emerald-700"><strong>Current Season:</strong> {activeSeason.name}</p>
+                      <p className="text-xs text-emerald-600 mt-1">Started: {activeSeason.start_date}</p>
                     </div>
-                  ) : (
-                    <Button variant="destructive" className="w-full" onClick={() => setShowCloseDialog(true)}>
-                      <Lock className="w-4 h-4 mr-2" />Close Month {closeMonth}
-                    </Button>
                   )}
+                  <Button className="w-full" onClick={() => setShowSeasonDialog(true)}>
+                    <PlayCircle className="w-4 h-4 mr-2" />Start New Season
+                  </Button>
                 </CardContent>
               </Card>
 
               <Card className="card-shadow">
-                <CardHeader><CardTitle className="text-lg">Closed Months History</CardTitle></CardHeader>
+                <CardHeader><CardTitle className="text-lg">Season History & Reports</CardTitle></CardHeader>
                 <CardContent>
-                  {closedMonths.length > 0 ? (
+                  {seasons.length > 0 ? (
                     <div className="space-y-2">
-                      {closedMonths.map((m) => (
-                        <div key={m.id} className="flex justify-between items-center p-3 bg-muted/50 rounded-lg">
+                      {seasons.map((s) => (
+                        <div key={s.id} className="flex justify-between items-center p-3 bg-muted/50 rounded-lg">
                           <div>
-                            <p className="font-medium">{m.month}</p>
-                            <p className="text-xs text-muted-foreground">Closed by {m.closed_by_name}</p>
+                            <p className="font-medium">{s.name}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {s.start_date} {s.end_date ? `→ ${s.end_date}` : "(Active)"}
+                            </p>
                           </div>
-                          <Badge variant="secondary"><Lock className="w-3 h-3 mr-1" />Closed</Badge>
+                          <div className="flex items-center gap-2">
+                            {s.is_active ? (
+                              <Badge className="bg-emerald-100 text-emerald-800">Active</Badge>
+                            ) : (
+                              <Button variant="outline" size="sm" onClick={() => handleDownloadReport(s.id)}>
+                                <Download className="w-4 h-4 mr-1" />CSV
+                              </Button>
+                            )}
+                          </div>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-center text-muted-foreground py-8">No months closed yet</p>
+                    <p className="text-center text-muted-foreground py-8">No seasons yet</p>
                   )}
                 </CardContent>
               </Card>
@@ -455,17 +461,31 @@ const PointManagement = () => {
           </TabsContent>
         </Tabs>
 
-        {/* Close Month Confirmation Dialog */}
-        <Dialog open={showCloseDialog} onOpenChange={setShowCloseDialog}>
+        {/* Start New Season Dialog */}
+        <Dialog open={showSeasonDialog} onOpenChange={setShowSeasonDialog}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Close Month {closeMonth}?</DialogTitle>
-              <DialogDescription>This action will archive all point data for {closeMonth}. The data will become read-only and available for reports. This cannot be undone.</DialogDescription>
+              <DialogTitle>Start New Season</DialogTitle>
+              <DialogDescription>This will end the current season "{activeSeason?.name}" and start a new one. All current data will be preserved for reports.</DialogDescription>
             </DialogHeader>
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>New Season Name (Optional)</Label>
+                <Input value={newSeasonName} onChange={(e) => setNewSeasonName(e.target.value)} placeholder="e.g., Season 2, Q1 2026" />
+              </div>
+              <div className="space-y-2">
+                <Label>Start Date *</Label>
+                <Input type="date" value={newSeasonDate} onChange={(e) => setNewSeasonDate(e.target.value)} />
+              </div>
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded text-sm text-amber-700">
+                <AlertTriangle className="w-4 h-4 inline mr-2" />
+                All dashboards will show 0 points after starting a new season. Historical data remains accessible in reports.
+              </div>
+            </div>
             <DialogFooter>
-              <Button variant="outline" onClick={() => setShowCloseDialog(false)}>Cancel</Button>
-              <Button variant="destructive" onClick={handleCloseMonth} disabled={submitting}>
-                {submitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Lock className="w-4 h-4 mr-2" />}Confirm Close
+              <Button variant="outline" onClick={() => setShowSeasonDialog(false)}>Cancel</Button>
+              <Button onClick={handleStartNewSeason} disabled={submitting}>
+                {submitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <PlayCircle className="w-4 h-4 mr-2" />}Start Season
               </Button>
             </DialogFooter>
           </DialogContent>
