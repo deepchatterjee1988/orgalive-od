@@ -1366,7 +1366,6 @@ async def get_admin_points_report(current_user: dict = Depends(require_roles(Use
 @api_router.get("/dashboard/stats")
 async def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    season_start = await get_season_start_date()
     
     subordinate_ids = await get_all_subordinate_ids(current_user)
     query = {}
@@ -1375,8 +1374,6 @@ async def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
     
     today_surveys = await db.surveys.count_documents({**query, "created_at": {"$regex": f"^{today}"}})
     today_bookings = await db.bookings.count_documents({**query, "created_at": {"$regex": f"^{today}"}})
-    monthly_surveys = await db.surveys.count_documents({**query, "created_at": {"$gte": start_of_month}})
-    monthly_bookings = await db.bookings.count_documents({**query, "created_at": {"$gte": start_of_month}})
     
     booked = await db.bookings.count_documents({**query, "status": "booked"})
     sample_collected = await db.bookings.count_documents({**query, "status": "sample_collected"})
@@ -1389,7 +1386,6 @@ async def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
     
     stats = {
         "today": {"surveys": today_surveys, "bookings": today_bookings, "total_activities": today_surveys + today_bookings},
-        "monthly": {"surveys": monthly_surveys, "bookings": monthly_bookings, "total_activities": monthly_surveys + monthly_bookings},
         "booking_status": {"booked": booked, "sample_collected": sample_collected, "report_ready": report_ready},
         "follow_ups_today": follow_up_today
     }
