@@ -194,7 +194,7 @@ const PointManagement = () => {
             <TabsTrigger value="targets"><Target className="w-4 h-4 mr-1" />Targets</TabsTrigger>
             <TabsTrigger value="adjust"><Minus className="w-4 h-4 mr-1" />Adjust</TabsTrigger>
             <TabsTrigger value="history"><History className="w-4 h-4 mr-1" />History</TabsTrigger>
-            <TabsTrigger value="month"><Calendar className="w-4 h-4 mr-1" />Month</TabsTrigger>
+            <TabsTrigger value="season"><PlayCircle className="w-4 h-4 mr-1" />Season</TabsTrigger>
           </TabsList>
 
           {/* Assign Points Tab */}
