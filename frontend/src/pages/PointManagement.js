@@ -13,7 +13,7 @@ import { Badge } from "../components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "../components/ui/dialog";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { ArrowLeft, Target, Plus, Minus, History, Loader2, Users, Calendar, Download, Lock, AlertTriangle } from "lucide-react";
+import { ArrowLeft, Target, Plus, Minus, History, Loader2, Users, Calendar, Download, PlayCircle, AlertTriangle } from "lucide-react";
 
 const roleLabels = { hso: "Health Service Officer", pod: "POD Leader", supervisor: "Supervisor" };
 
