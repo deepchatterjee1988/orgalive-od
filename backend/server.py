@@ -662,11 +662,12 @@ async def create_survey(survey: HealthSurveyCreate, current_user: dict = Depends
     return HealthSurveyResponse(**{k: v for k, v in survey_doc.items() if k != "_id"})
 
 @api_router.get("/surveys", response_model=List[HealthSurveyResponse])
-async def get_surveys(current_user: dict = Depends(get_current_user)):
+async def get_surveys(camp_area: Optional[str] = None, camp_date: Optional[str] = None, current_user: dict = Depends(get_current_user)):
     query = {}
     subordinate_ids = await get_all_subordinate_ids(current_user)
     if subordinate_ids:
         query["created_by"] = {"$in": subordinate_ids}
+    if camp_area:
         query["camp_area"] = {"$regex": camp_area, "$options": "i"}
     if camp_date:
         query["camp_date"] = camp_date
