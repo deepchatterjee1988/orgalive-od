@@ -1307,7 +1307,7 @@ async def get_supervisor_team_points(current_user: dict = Depends(require_roles(
     
     team_data = []
     supervisor_today_total = 0
-    supervisor_monthly_total = 0
+    supervisor_season_total = 0
     
     for pod in pod_list:
         # Get POD's total including their HSOs
@@ -1315,19 +1315,19 @@ async def get_supervisor_team_points(current_user: dict = Depends(require_roles(
         all_ids = hso_ids + [pod["id"]]
         
         today_points = 0
-        monthly_points = 0
+        season_points = 0
         for uid in all_ids:
             today_points += await get_user_points_for_period(uid, today, today)
-            monthly_points += await get_user_points_for_period(uid, start_of_month)
+            season_points += await get_user_points_for_period(uid, season_start)
         
         supervisor_today_total += today_points
-        supervisor_monthly_total += monthly_points
+        supervisor_season_total += season_points
         
         team_data.append({
             "user_id": pod["id"],
             "user_name": pod["name"],
             "today_points": today_points,
-            "monthly_points": monthly_points,
+            "monthly_points": season_points,  # Keep name for compatibility
             "hso_count": len(hso_ids)
         })
     
@@ -1335,7 +1335,7 @@ async def get_supervisor_team_points(current_user: dict = Depends(require_roles(
         "team": team_data,
         "supervisor_aggregate": {
             "today_total": supervisor_today_total,
-            "monthly_total": supervisor_monthly_total,
+            "monthly_total": supervisor_season_total,
             "target": MONTHLY_TARGETS["supervisor"],
             "pod_count": len(pod_list)
         }
@@ -1343,9 +1343,9 @@ async def get_supervisor_team_points(current_user: dict = Depends(require_roles(
 
 @api_router.get("/admin/points-report")
 async def get_admin_points_report(current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN, UserRole.MANAGER))):
-    """Super Admin sees full breakdown by HSO, POD, Supervisor"""
+    """Super Admin sees full breakdown by HSO, POD, Supervisor for active SEASON"""
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    start_of_month = datetime.now(timezone.utc).replace(day=1).strftime("%Y-%m-%d")
+    season_start = await get_season_start_date()
     
     result = {"hso": [], "pod": [], "supervisor": [], "totals": {"today": 0, "monthly": 0}}
     
@@ -1353,16 +1353,16 @@ async def get_admin_points_report(current_user: dict = Depends(require_roles(Use
         users = await db.users.find({"role": role, "is_active": True}, {"_id": 0, "id": 1, "name": 1}).to_list(500)
         for u in users:
             today_pts = await get_user_points_for_period(u["id"], today, today)
-            monthly_pts = await get_user_points_for_period(u["id"], start_of_month)
+            season_pts = await get_user_points_for_period(u["id"], season_start)
             result[role].append({
                 "user_id": u["id"],
                 "user_name": u["name"],
                 "today_points": today_pts,
-                "monthly_points": monthly_pts,
+                "monthly_points": season_pts,
                 "target": MONTHLY_TARGETS[role]
             })
             result["totals"]["today"] += today_pts
-            result["totals"]["monthly"] += monthly_pts
+            result["totals"]["monthly"] += season_pts
     
     return result
 
@@ -1370,7 +1370,7 @@ async def get_admin_points_report(current_user: dict = Depends(require_roles(Use
 @api_router.get("/dashboard/stats")
 async def get_dashboard_stats(current_user: dict = Depends(get_current_user)):
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    start_of_month = datetime.now(timezone.utc).replace(day=1).strftime("%Y-%m-%d")
+    season_start = await get_season_start_date()
     
     subordinate_ids = await get_all_subordinate_ids(current_user)
     query = {}
