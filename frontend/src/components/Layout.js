@@ -23,7 +23,6 @@ const Layout = ({ children, title }) => {
         return [
           { icon: Home, label: "Dashboard", path: "/hso" },
           { icon: ClipboardList, label: "Survey", path: "/hso/survey" },
-          { icon: CalendarCheck, label: "Follow-ups", path: "/hso/follow-ups" },
           { icon: FileText, label: "My Work", path: "/hso/my-surveys" },
           { icon: HelpCircle, label: "Help", path: "/support" },
         ];
@@ -31,9 +30,7 @@ const Layout = ({ children, title }) => {
         return [
           { icon: Home, label: "Dashboard", path: "/pod" },
           { icon: ClipboardList, label: "Survey", path: "/hso/survey" },
-          { icon: CalendarCheck, label: "Follow-ups", path: "/hso/follow-ups" },
           { icon: FileText, label: "Records", path: "/hso/my-surveys" },
-          { icon: GitBranch, label: "Team Tree", path: "/team-tree" },
           { icon: HelpCircle, label: "Help", path: "/support" },
         ];
       case "supervisor":
