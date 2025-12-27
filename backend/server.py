@@ -281,18 +281,22 @@ class MonthlyTargetResponse(BaseModel):
     created_by: Optional[str] = None
     created_at: str
 
-# Month Close Model
-class MonthCloseRequest(BaseModel):
-    month: str  # YYYY-MM format
+# Season Model (replaces Month Close)
+class SeasonStartRequest(BaseModel):
+    start_date: str  # YYYY-MM-DD format
+    name: Optional[str] = None  # Optional season name
 
-class MonthCloseResponse(BaseModel):
+class SeasonResponse(BaseModel):
     model_config = ConfigDict(extra="ignore")
     id: str
-    month: str
-    closed_by: str
-    closed_by_name: str
-    closed_at: str
-    total_users_affected: int
+    name: str
+    start_date: str
+    end_date: Optional[str] = None
+    is_active: bool
+    created_by: str
+    created_by_name: str
+    created_at: str
+    total_users: int = 0
 
 # Offers
 class OfferCreate(BaseModel):
