@@ -48,18 +48,20 @@ const PointManagement = () => {
 
   const fetchData = async () => {
     try {
-      const [usersRes, historyRes, hsoRes, targetsRes, closedRes] = await Promise.all([
+      const [usersRes, historyRes, hsoRes, targetsRes, seasonsRes, activeSeasonRes] = await Promise.all([
         axios.get(`${API_URL}/admin/points/users`, { headers: getAuthHeader() }),
         axios.get(`${API_URL}/admin/points/history`, { headers: getAuthHeader() }),
         axios.get(`${API_URL}/admin/targets/hso-list`, { headers: getAuthHeader() }),
         axios.get(`${API_URL}/admin/targets?month=${currentMonth}`, { headers: getAuthHeader() }),
-        axios.get(`${API_URL}/admin/month/closed`, { headers: getAuthHeader() }),
+        axios.get(`${API_URL}/admin/seasons`, { headers: getAuthHeader() }),
+        axios.get(`${API_URL}/system/active-season`, { headers: getAuthHeader() }),
       ]);
       setUsers(usersRes.data || []);
       setHistory(historyRes.data || []);
       setHsoList(hsoRes.data || []);
       setTargets(targetsRes.data || { hso: [], pod: [], supervisor: [] });
-      setClosedMonths(closedRes.data || []);
+      setSeasons(seasonsRes.data || []);
+      setActiveSeason(activeSeasonRes.data || null);
     } catch (error) {
       console.error("Error:", error);
       toast.error("Failed to load data");
