@@ -142,27 +142,33 @@ const PointManagement = () => {
     }
   };
 
-  const handleCloseMonth = async () => {
+  const handleStartNewSeason = async () => {
+    if (!newSeasonDate) {
+      toast.error("Please select a start date");
+      return;
+    }
     setSubmitting(true);
     try {
-      await axios.post(`${API_URL}/admin/month/close`, { month: closeMonth }, { headers: getAuthHeader() });
-      toast.success(`Month ${closeMonth} closed successfully!`);
-      setShowCloseDialog(false);
+      await axios.post(`${API_URL}/admin/season/start`, { 
+        start_date: newSeasonDate,
+        name: newSeasonName || null
+      }, { headers: getAuthHeader() });
+      toast.success("New season started successfully!");
+      setShowSeasonDialog(false);
+      setNewSeasonDate(today);
+      setNewSeasonName("");
       fetchData();
     } catch (error) {
-      toast.error(error.response?.data?.detail || "Failed to close month");
+      toast.error(error.response?.data?.detail || "Failed to start new season");
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleDownloadReport = () => {
-    const roleParam = reportRole !== "all" ? `&role=${reportRole}` : "";
-    window.open(`${API_URL}/admin/reports/download?month=${reportMonth}${roleParam}`, "_blank");
+  const handleDownloadReport = (seasonId) => {
+    window.open(`${API_URL}/admin/season/download/${seasonId}`, "_blank");
     toast.success("Report download started");
   };
-
-  const isMonthClosed = (month) => closedMonths.some(m => m.month === month);
 
   if (loading) {
     return <Layout title="Point Management"><div className="flex items-center justify-center h-64"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div></div></Layout>;
