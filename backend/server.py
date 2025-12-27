@@ -673,7 +673,24 @@ async def get_surveys(camp_area: Optional[str] = None, camp_date: Optional[str] 
         query["camp_date"] = camp_date
     
     surveys = await db.surveys.find(query, {"_id": 0}).sort("created_at", -1).to_list(1000)
-    return [HealthSurveyResponse(**s) for s in surveys]
+    
+    # Handle legacy data: map 'name' to 'patient_name' if needed
+    result = []
+    for s in surveys:
+        # Legacy data compatibility: if 'name' exists but 'patient_name' doesn't, use 'name'
+        if "patient_name" not in s and "name" in s:
+            s["patient_name"] = s.pop("name")
+        # Ensure required fields have defaults
+        s.setdefault("camp_date", "")
+        s.setdefault("camp_area", "")
+        s.setdefault("phone", "")
+        s.setdefault("age", 0)
+        try:
+            result.append(HealthSurveyResponse(**s))
+        except Exception:
+            # Skip records that still fail validation
+            continue
+    return result
 
 # ============== ADMIN POINT MANAGEMENT ==============
 @api_router.post("/admin/points/assign")
