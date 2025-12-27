@@ -1944,6 +1944,74 @@ async def seed_data():
 async def root():
     return {"message": "Orgalive Health API"}
 
+# ============== SUPPORT MESSAGES ==============
+@api_router.post("/support/send")
+async def send_support_message(data: SupportMessageCreate, current_user: dict = Depends(get_current_user)):
+    """User sends a support message to Admin"""
+    message_doc = {
+        "id": str(uuid.uuid4()),
+        "sender_id": current_user["id"],
+        "sender_name": current_user["name"],
+        "sender_role": current_user["role"],
+        "subject": data.subject,
+        "message": data.message,
+        "status": "OPEN",
+        "admin_reply": None,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "replied_at": None
+    }
+    await db.support_messages.insert_one(message_doc)
+    return {"message": "Support message sent successfully", "message_id": message_doc["id"]}
+
+@api_router.get("/support/my-messages")
+async def get_my_support_messages(current_user: dict = Depends(get_current_user)):
+    """User views only their own support messages"""
+    messages = await db.support_messages.find(
+        {"sender_id": current_user["id"]},
+        {"_id": 0}
+    ).sort("created_at", -1).to_list(100)
+    return messages
+
+@api_router.get("/admin/support/inbox")
+async def get_support_inbox(status: Optional[str] = None, current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
+    """Admin views all support messages"""
+    query = {}
+    if status:
+        query["status"] = status
+    messages = await db.support_messages.find(query, {"_id": 0}).sort("created_at", -1).to_list(500)
+    return messages
+
+@api_router.post("/admin/support/reply")
+async def reply_to_support_message(data: SupportMessageReply, current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
+    """Admin replies to a support message"""
+    message = await db.support_messages.find_one({"id": data.message_id}, {"_id": 0})
+    if not message:
+        raise HTTPException(status_code=404, detail="Message not found")
+    
+    await db.support_messages.update_one(
+        {"id": data.message_id},
+        {"$set": {
+            "admin_reply": data.reply,
+            "status": data.status,
+            "replied_at": datetime.now(timezone.utc).isoformat(),
+            "replied_by": current_user["id"],
+            "replied_by_name": current_user["name"]
+        }}
+    )
+    return {"message": "Reply sent successfully"}
+
+@api_router.patch("/admin/support/{message_id}/status")
+async def update_support_status(message_id: str, status: str, current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
+    """Admin updates message status"""
+    if status not in ["OPEN", "REPLIED", "CLOSED"]:
+        raise HTTPException(status_code=400, detail="Invalid status")
+    
+    await db.support_messages.update_one(
+        {"id": message_id},
+        {"$set": {"status": status}}
+    )
+    return {"message": "Status updated"}
+
 app.include_router(api_router)
 
 app.add_middleware(
