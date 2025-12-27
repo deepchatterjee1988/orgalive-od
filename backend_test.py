@@ -618,7 +618,7 @@ class HSO_API_Tester:
         """Test attendance tracking"""
         print("\n⏰ Testing attendance tracking...")
         
-        for role in ['hso', 'pod', 'supervisor', 'manager']:
+        for role in ['hso', 'pod', 'super_admin']:
             success, response = self.test_api_endpoint(
                 'GET', 'attendance', 200,
                 headers=self.get_auth_header(role),
@@ -629,6 +629,257 @@ class HSO_API_Tester:
                 self.log_test(f"Attendance access for {role}", True)
             else:
                 self.log_test(f"Attendance access for {role}", False, "Cannot access attendance")
+
+    def test_system_state_and_active_month(self):
+        """Test system state for active month - Part A requirement"""
+        print("\n🗓️ Testing system state and active month...")
+        
+        # Test getting active month
+        success, response = self.test_api_endpoint(
+            'GET', 'system/active-month', 200,
+            headers=self.get_auth_header('super_admin'),
+            description="Get system active month"
+        )
+        
+        if success and 'active_month' in response:
+            active_month = response['active_month']
+            self.log_test("Get system active month", True)
+            print(f"   Current active month: {active_month}")
+            return active_month
+        else:
+            self.log_test("Get system active month", False, "No active month returned")
+            return None
+
+    def test_month_closing_system(self):
+        """Test month closing system - Part A requirement"""
+        print("\n📅 Testing month closing system...")
+        
+        # First get current active month
+        active_month = self.test_system_state_and_active_month()
+        if not active_month:
+            self.log_test("Month closing test setup", False, "Cannot get active month")
+            return
+        
+        # Test getting closed months list
+        success, response = self.test_api_endpoint(
+            'GET', 'admin/month/closed', 200,
+            headers=self.get_auth_header('super_admin'),
+            description="Get closed months list"
+        )
+        
+        if success:
+            closed_months = response
+            self.log_test("Get closed months list", True)
+            print(f"   Found {len(closed_months)} closed months")
+            
+            # Test getting report for a closed month if any exist
+            if closed_months:
+                test_month = closed_months[0]['month']
+                success, report = self.test_api_endpoint(
+                    'GET', f'admin/month/report/{test_month}', 200,
+                    headers=self.get_auth_header('super_admin'),
+                    description=f"Get month report for {test_month}"
+                )
+                
+                if success and 'data' in report and report.get('is_closed'):
+                    self.log_test(f"Get closed month report ({test_month})", True)
+                    print(f"   Report contains {len(report['data'])} user records")
+                else:
+                    self.log_test(f"Get closed month report ({test_month})", False, "Invalid report structure")
+        else:
+            self.log_test("Get closed months list", False, "Cannot get closed months")
+        
+        # Test checking if current month is closed (should be false)
+        success, response = self.test_api_endpoint(
+            'GET', f'admin/month/is-closed/{active_month}', 200,
+            headers=self.get_auth_header('super_admin'),
+            description=f"Check if {active_month} is closed"
+        )
+        
+        if success and response.get('is_closed') == False:
+            self.log_test(f"Check current month not closed ({active_month})", True)
+        else:
+            self.log_test(f"Check current month not closed ({active_month})", False, "Current month appears closed")
+
+    def test_dashboard_points_after_month_close(self):
+        """Test dashboard shows correct points after month close - Part A requirement"""
+        print("\n🎯 Testing dashboard points consistency...")
+        
+        # Test HSO dashboard points
+        success, response = self.test_api_endpoint(
+            'GET', 'my-points', 200,
+            headers=self.get_auth_header('hso'),
+            description="Get HSO dashboard points"
+        )
+        
+        if success:
+            monthly_points = response.get('monthly_points', 0)
+            today_points = response.get('today_points', 0)
+            active_month = response.get('active_month')
+            
+            self.log_test("Get HSO dashboard points", True)
+            print(f"   HSO monthly points: {monthly_points}")
+            print(f"   HSO today points: {today_points}")
+            print(f"   Active month: {active_month}")
+            
+            # According to review request, points should be 0 after month close
+            if monthly_points == 0.0:
+                self.log_test("HSO monthly points reset to 0", True)
+            else:
+                self.log_test("HSO monthly points reset to 0", False, f"Points are {monthly_points}, expected 0")
+        else:
+            self.log_test("Get HSO dashboard points", False, "Cannot get HSO points")
+        
+        # Test POD team points
+        success, response = self.test_api_endpoint(
+            'GET', 'pod/team-points', 200,
+            headers=self.get_auth_header('pod'),
+            description="Get POD team points"
+        )
+        
+        if success and 'pod_aggregate' in response:
+            pod_monthly = response['pod_aggregate'].get('monthly_total', 0)
+            self.log_test("Get POD team points", True)
+            print(f"   POD monthly total: {pod_monthly}")
+        else:
+            self.log_test("Get POD team points", False, "Cannot get POD team points")
+
+    def test_support_messaging_system(self):
+        """Test complete support messaging flow - Part B requirement"""
+        print("\n💬 Testing support messaging system...")
+        
+        # Step 1: HSO sends a support message
+        message_data = {
+            "subject": "Test Support Request",
+            "message": "This is a test support message from HSO for API testing purposes."
+        }
+        
+        success, response = self.test_api_endpoint(
+            'POST', 'support/send', 200,
+            data=message_data,
+            headers=self.get_auth_header('hso'),
+            description="HSO sends support message"
+        )
+        
+        message_id = None
+        if success:
+            message_id = response.get('id')
+            self.log_test("HSO send support message", True)
+            print(f"   Message ID: {message_id}")
+        else:
+            self.log_test("HSO send support message", False, "Message sending failed")
+            return
+        
+        # Step 2: HSO checks their messages
+        success, response = self.test_api_endpoint(
+            'GET', 'support/my-messages', 200,
+            headers=self.get_auth_header('hso'),
+            description="HSO get their messages"
+        )
+        
+        if success and len(response) > 0:
+            self.log_test("HSO get their messages", True)
+            print(f"   HSO has {len(response)} messages")
+            
+            # Find our test message
+            test_message = None
+            for msg in response:
+                if msg.get('id') == message_id:
+                    test_message = msg
+                    break
+            
+            if test_message:
+                self.log_test("HSO find sent message", True)
+                print(f"   Message status: {test_message.get('status')}")
+            else:
+                self.log_test("HSO find sent message", False, "Sent message not found in user's messages")
+        else:
+            self.log_test("HSO get their messages", False, "No messages returned")
+        
+        # Step 3: Admin views messages in inbox
+        success, response = self.test_api_endpoint(
+            'GET', 'admin/support/inbox', 200,
+            headers=self.get_auth_header('super_admin'),
+            description="Admin get support inbox"
+        )
+        
+        admin_message = None
+        if success and len(response) > 0:
+            self.log_test("Admin get support inbox", True)
+            print(f"   Admin inbox has {len(response)} messages")
+            
+            # Find our test message
+            for msg in response:
+                if msg.get('id') == message_id:
+                    admin_message = msg
+                    break
+            
+            if admin_message:
+                self.log_test("Admin find HSO message", True)
+                print(f"   Sender: {admin_message.get('sender_name')} ({admin_message.get('sender_role')})")
+                print(f"   Subject: {admin_message.get('subject')}")
+            else:
+                self.log_test("Admin find HSO message", False, "HSO message not found in admin inbox")
+        else:
+            self.log_test("Admin get support inbox", False, "Admin inbox empty or inaccessible")
+        
+        # Step 4: Admin replies to the message
+        if message_id:
+            reply_data = {
+                "message_id": message_id,
+                "reply": "Thank you for your message. This is a test reply from admin.",
+                "status": "REPLIED"
+            }
+            
+            success, response = self.test_api_endpoint(
+                'POST', 'admin/support/reply', 200,
+                data=reply_data,
+                headers=self.get_auth_header('super_admin'),
+                description="Admin reply to message"
+            )
+            
+            if success:
+                self.log_test("Admin reply to message", True)
+            else:
+                self.log_test("Admin reply to message", False, "Admin reply failed")
+            
+            # Step 5: HSO checks for admin reply
+            success, response = self.test_api_endpoint(
+                'GET', 'support/my-messages', 200,
+                headers=self.get_auth_header('hso'),
+                description="HSO check for admin reply"
+            )
+            
+            if success:
+                # Find our message and check for reply
+                replied_message = None
+                for msg in response:
+                    if msg.get('id') == message_id:
+                        replied_message = msg
+                        break
+                
+                if replied_message and replied_message.get('admin_reply'):
+                    self.log_test("HSO see admin reply", True)
+                    print(f"   Reply: {replied_message.get('admin_reply')[:50]}...")
+                    print(f"   Status: {replied_message.get('status')}")
+                else:
+                    self.log_test("HSO see admin reply", False, "No admin reply found")
+            else:
+                self.log_test("HSO check for admin reply", False, "Cannot get messages")
+        
+        # Step 6: Test status update
+        if message_id:
+            success, response = self.test_api_endpoint(
+                'PATCH', f'admin/support/{message_id}/status', 200,
+                data={"status": "CLOSED"},
+                headers=self.get_auth_header('super_admin'),
+                description="Admin update message status"
+            )
+            
+            if success:
+                self.log_test("Admin update message status", True)
+            else:
+                self.log_test("Admin update message status", False, "Status update failed")
 
     def run_all_tests(self):
         """Run all API tests"""
