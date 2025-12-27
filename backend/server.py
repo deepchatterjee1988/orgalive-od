@@ -474,11 +474,13 @@ async def add_points(user_id: str, user_name: str, activity_type: str, points: i
         await db.points.insert_one(record)
 
 async def get_user_points_for_period(user_id: str, start_date: str, end_date: str = None):
-    # Check if start_date's month is closed - if so, return 0 (use snapshots instead)
-    month = start_date[:7]  # YYYY-MM
-    is_closed = await db.closed_months.find_one({"month": month}, {"_id": 0})
-    if is_closed:
-        return 0.0  # Closed month - dashboard should show 0 for new month
+    """Get points for a user - ONLY for active month, use snapshots for closed months"""
+    active_month = await get_active_month()
+    request_month = start_date[:7]  # YYYY-MM
+    
+    # If requesting a closed month (not active), return 0 - use snapshots via separate API
+    if request_month != active_month:
+        return 0.0
     
     query = {"user_id": user_id, "date": {"$gte": start_date}}
     if end_date:
