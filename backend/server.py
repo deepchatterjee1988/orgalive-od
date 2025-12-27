@@ -919,19 +919,16 @@ async def get_my_target(current_user: dict = Depends(get_current_user)):
         "progress_percent": round(progress, 1)
     }
 
-# ============== MONTH CLOSING SYSTEM ==============
-@api_router.post("/admin/month/close")
-async def close_month(data: MonthCloseRequest, current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
-    """Admin closes a month - snapshots data, resets points for new month"""
-    # Check if month is already closed
-    existing = await db.closed_months.find_one({"month": data.month}, {"_id": 0})
-    if existing:
-        raise HTTPException(status_code=400, detail=f"Month {data.month} is already closed")
+# ============== SEASON MANAGEMENT SYSTEM ==============
+@api_router.post("/admin/season/start")
+async def start_new_season(data: SeasonStartRequest, current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
+    """Admin starts a new season - snapshots current data, resets points"""
     
-    start_of_month = data.month + "-01"
-    end_of_month = data.month + "-31"
+    # Get current active season
+    current_season = await get_active_season()
+    season_start = current_season["start_date"]
     
-    # 1. SNAPSHOT: Calculate total points for each user and save to month_snapshots
+    # 1. SNAPSHOT: Save all points for current season before closing
     all_users = await db.users.find(
         {"role": {"$in": ["hso", "pod", "supervisor", "manager"]}, "is_active": True},
         {"_id": 0, "id": 1, "name": 1, "role": 1}
@@ -939,84 +936,147 @@ async def close_month(data: MonthCloseRequest, current_user: dict = Depends(requ
     
     snapshots_created = 0
     for user in all_users:
-        # Calculate total points for this user in this month
-        points_pipeline = [
-            {"$match": {"user_id": user["id"], "date": {"$gte": start_of_month, "$lte": end_of_month}}},
-            {"$group": {"_id": None, "total": {"$sum": "$points"}}}
-        ]
-        points_result = await db.points.aggregate(points_pipeline).to_list(1)
-        total_points = points_result[0]["total"] if points_result else 0.0
+        # Calculate total points for this user in current season
+        total_points = await get_user_points_for_period(user["id"], season_start)
         
-        # Get target for this user
-        target = await db.targets.find_one({"user_id": user["id"], "month": data.month}, {"_id": 0})
-        target_points = target["target_points"] if target else 0.0
-        
-        # Create snapshot record
+        # Create snapshot record for this season
         snapshot = {
             "id": str(uuid.uuid4()),
             "user_id": user["id"],
             "user_name": user["name"],
             "role": user["role"],
-            "month": data.month,
+            "season_id": current_season["id"],
+            "season_name": current_season["name"],
             "total_points": total_points,
-            "target_points": target_points,
             "closed_by": current_user["id"],
             "closed_by_name": current_user["name"],
             "created_at": datetime.now(timezone.utc).isoformat()
         }
-        await db.month_snapshots.insert_one(snapshot)
+        await db.season_snapshots.insert_one(snapshot)
         snapshots_created += 1
     
-    # 2. Record month closure
-    close_record = {
-        "id": str(uuid.uuid4()),
-        "month": data.month,
-        "closed_by": current_user["id"],
-        "closed_by_name": current_user["name"],
-        "closed_at": datetime.now(timezone.utc).isoformat(),
-        "total_users_affected": snapshots_created
-    }
-    await db.closed_months.insert_one(close_record)
-    
-    # 3. RESET users.current_points to 0 for all users
-    await db.users.update_many(
-        {"role": {"$in": ["hso", "pod", "supervisor", "manager"]}},
-        {"$set": {"current_points": 0.0}}
+    # 2. Mark current season as INACTIVE
+    await db.seasons.update_one(
+        {"id": current_season["id"]},
+        {"$set": {
+            "is_active": False,
+            "end_date": data.start_date,
+            "total_users": snapshots_created
+        }}
     )
     
-    # 4. SET system_state.current_active_month to NEXT month
-    year, month_num = int(data.month[:4]), int(data.month[5:7])
-    if month_num == 12:
-        next_month = f"{year + 1}-01"
-    else:
-        next_month = f"{year}-{month_num + 1:02d}"
+    # 3. Create NEW season
+    season_count = await db.seasons.count_documents({})
+    new_season_name = data.name or f"Season {season_count + 1}"
     
-    await set_active_month(next_month, last_closed_month=data.month)
+    new_season = {
+        "id": str(uuid.uuid4()),
+        "name": new_season_name,
+        "start_date": data.start_date,
+        "end_date": None,
+        "is_active": True,
+        "created_by": current_user["id"],
+        "created_by_name": current_user["name"],
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "total_users": 0
+    }
+    await db.seasons.insert_one(new_season)
     
-    return {"message": f"Month {data.month} closed. Active month is now {next_month}", "users_snapshot": snapshots_created, "next_active_month": next_month}
+    return {
+        "message": f"New season '{new_season_name}' started from {data.start_date}",
+        "previous_season": current_season["name"],
+        "new_season": new_season_name,
+        "users_snapshot": snapshots_created
+    }
 
+@api_router.get("/admin/seasons")
+async def get_all_seasons(current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
+    """Get list of all seasons"""
+    seasons = await db.seasons.find({}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    return seasons
+
+@api_router.get("/system/active-season")
+async def get_system_active_season(current_user: dict = Depends(get_current_user)):
+    """Get the current active season - SINGLE SOURCE OF TRUTH"""
+    season = await get_active_season()
+    return {
+        "id": season["id"],
+        "name": season["name"],
+        "start_date": season["start_date"],
+        "is_active": season["is_active"]
+    }
+
+@api_router.get("/admin/season/report/{season_id}")
+async def get_season_report(season_id: str, role: Optional[str] = None, current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
+    """Get snapshot report for a closed season"""
+    season = await db.seasons.find_one({"id": season_id}, {"_id": 0})
+    if not season:
+        raise HTTPException(status_code=404, detail="Season not found")
+    
+    query = {"season_id": season_id}
+    if role:
+        query["role"] = role
+    
+    snapshots = await db.season_snapshots.find(query, {"_id": 0}).sort("total_points", -1).to_list(500)
+    return {
+        "season": season,
+        "is_closed": not season.get("is_active", True),
+        "data": snapshots
+    }
+
+@api_router.get("/admin/season/download/{season_id}")
+async def download_season_report(season_id: str, current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
+    """Download season report as CSV"""
+    season = await db.seasons.find_one({"id": season_id}, {"_id": 0})
+    if not season:
+        raise HTTPException(status_code=404, detail="Season not found")
+    
+    snapshots = await db.season_snapshots.find({"season_id": season_id}, {"_id": 0}).sort("role", 1).to_list(500)
+    
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["User Name", "Role", "Total Points", "Season", "Start Date", "End Date"])
+    
+    for s in snapshots:
+        writer.writerow([
+            s.get("user_name", ""),
+            s.get("role", ""),
+            s.get("total_points", 0),
+            season.get("name", ""),
+            season.get("start_date", ""),
+            season.get("end_date", "")
+        ])
+    
+    output.seek(0)
+    return StreamingResponse(
+        iter([output.getvalue()]),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=season_{season.get('name', 'report')}.csv"}
+    )
+
+# Keep legacy month endpoints for backward compatibility (read-only)
 @api_router.get("/admin/month/closed")
 async def get_closed_months(current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
-    """Get list of all closed months"""
-    closed = await db.closed_months.find({}, {"_id": 0}).sort("month", -1).to_list(100)
-    return closed
+    """Get list of all closed seasons (legacy compatibility)"""
+    seasons = await db.seasons.find({"is_active": False}, {"_id": 0}).sort("created_at", -1).to_list(100)
+    # Map to old format for frontend compatibility
+    return [{"month": s.get("name"), "id": s["id"], "closed_at": s.get("end_date")} for s in seasons]
 
 @api_router.get("/system/active-month")
 async def get_system_active_month(current_user: dict = Depends(get_current_user)):
-    """Get the current active month - SINGLE SOURCE OF TRUTH"""
-    active_month = await get_active_month()
-    state = await db.system_state.find_one({"key": "active_month"}, {"_id": 0})
+    """Get the current active season (legacy compatibility)"""
+    season = await get_active_season()
     return {
-        "active_month": active_month,
-        "last_closed_month": state.get("last_closed_month") if state else None,
-        "last_closing_date": state.get("last_closing_date") if state else None
+        "active_month": season["name"],
+        "active_season": season["name"],
+        "start_date": season["start_date"]
     }
 
 @api_router.get("/admin/month/is-closed/{month}")
 async def check_month_closed(month: str, current_user: dict = Depends(get_current_user)):
-    """Check if a specific month is closed"""
-    existing = await db.closed_months.find_one({"month": month}, {"_id": 0})
-    return {"month": month, "is_closed": existing is not None}
+    """Check if a season is closed (legacy compatibility)"""
+    season = await db.seasons.find_one({"name": month}, {"_id": 0})
+    return {"month": month, "is_closed": season is not None and not season.get("is_active", True)}
 
 @api_router.get("/admin/month/report/{month}")
 async def get_month_report(month: str, role: Optional[str] = None, current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
