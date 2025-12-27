@@ -6,7 +6,7 @@ import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "../components/ui/card";
 import { toast } from "sonner";
-import { Eye, EyeOff, Loader2, HeartPulse } from "lucide-react";
+import { Eye, EyeOff, Loader2 } from "lucide-react";
 import axios from "axios";
 
 const LoginPage = () => {
@@ -62,10 +62,8 @@ const LoginPage = () => {
         <div className="absolute inset-0 bg-gradient-to-br from-primary to-primary/80" />
         <img src="https://images.unsplash.com/photo-1755189118414-14c8dacdb082?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NTY2Njd8MHwxfHNlYXJjaHwxfHxkb2N0b3IlMjBwb3J0cmFpdCUyMHByb2Zlc3Npb25hbHxlbnwwfHx8fDE3NjY2OTU3MjB8MA&ixlib=rb-4.1.0&q=85" alt="Healthcare" className="w-full h-full object-cover opacity-20" />
         <div className="absolute inset-0 flex flex-col justify-center px-12">
-          <div className="flex items-center gap-3 mb-8">
-            <div className="w-14 h-14 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
-              <HeartPulse className="w-8 h-8 text-white" />
-            </div>
+          <div className="flex items-center gap-4 mb-8">
+            <img src="/logo.png" alt="Orgalive" className="w-16 h-16 object-contain rounded-xl bg-white/10 p-1" />
             <div>
               <h1 className="text-3xl font-bold text-white">Orgalive Health</h1>
               <p className="text-white/80">Health Screening Management System</p>
@@ -91,9 +89,7 @@ const LoginPage = () => {
       <div className="w-full lg:w-1/2 flex items-center justify-center p-6 bg-background">
         <div className="w-full max-w-md">
           <div className="lg:hidden flex items-center gap-3 mb-8 justify-center">
-            <div className="w-12 h-12 rounded-xl bg-primary flex items-center justify-center">
-              <HeartPulse className="w-7 h-7 text-white" />
-            </div>
+            <img src="/logo.png" alt="Orgalive" className="w-14 h-14 object-contain" />
             <div>
               <h1 className="text-2xl font-bold text-foreground">Orgalive Health</h1>
               <p className="text-sm text-muted-foreground">Health Screening Management</p>
