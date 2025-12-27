@@ -1586,7 +1586,7 @@ async def get_team_tree(current_user: dict = Depends(get_current_user)):
             {"_id": 0, "id": 1, "name": 1}
         ).to_list(100)
         for leader in leaders:
-            leader_node = await build_leader_node(leader, season_start)
+            leader_node = await build_leader_node(leader)
             tree.append(leader_node)
         
         # Get unassigned Supervisors (no leader)
@@ -1595,7 +1595,7 @@ async def get_team_tree(current_user: dict = Depends(get_current_user)):
             {"_id": 0, "id": 1, "name": 1}
         ).to_list(100)
         for sup in unassigned_supervisors:
-            sup_node = await build_supervisor_node(sup, season_start)
+            sup_node = await build_supervisor_node(sup)
             sup_node["unassigned"] = True
             tree.append(sup_node)
         
@@ -1605,17 +1605,17 @@ async def get_team_tree(current_user: dict = Depends(get_current_user)):
             {"_id": 0, "id": 1, "name": 1}
         ).to_list(100)
         for pod in unassigned_pods:
-            pod_node = await build_pod_node(pod, season_start)
+            pod_node = await build_pod_node(pod)
             pod_node["unassigned"] = True
             tree.append(pod_node)
         
         # Get unassigned HSOs (no pod)
         unassigned_hsos = await db.users.find(
             {"role": "hso", "is_active": True, "$or": [{"pod_id": None}, {"pod_id": ""}]},
-            {"_id": 0, "id": 1, "name": 1}
+            {"_id": 0, "id": 1, "name": 1, "points": 1}
         ).to_list(100)
         for hso in unassigned_hsos:
-            hso_node = await build_hso_node(hso, start_of_month)
+            hso_node = await build_hso_node(hso)
             hso_node["unassigned"] = True
             tree.append(hso_node)
         
