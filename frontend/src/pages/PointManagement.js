@@ -24,18 +24,21 @@ const PointManagement = () => {
   const [hsoList, setHsoList] = useState([]);
   const [history, setHistory] = useState([]);
   const [targets, setTargets] = useState({ hso: [], pod: [], supervisor: [] });
-  const [closedMonths, setClosedMonths] = useState([]);
+  const [seasons, setSeasons] = useState([]);
+  const [activeSeason, setActiveSeason] = useState(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [showCloseDialog, setShowCloseDialog] = useState(false);
+  const [showSeasonDialog, setShowSeasonDialog] = useState(false);
   
   const currentMonth = format(new Date(), "yyyy-MM");
+  const today = format(new Date(), "yyyy-MM-dd");
   
   const [assignForm, setAssignForm] = useState({ user_id: "", points: "", month: currentMonth, remark: "" });
   const [adjustForm, setAdjustForm] = useState({ user_id: "", points: "", month: currentMonth, remark: "", isDecrease: false });
   const [targetForm, setTargetForm] = useState({ user_id: "", target_points: "", month: currentMonth });
-  const [closeMonth, setCloseMonth] = useState(currentMonth);
-  const [reportMonth, setReportMonth] = useState(currentMonth);
+  const [newSeasonDate, setNewSeasonDate] = useState(today);
+  const [newSeasonName, setNewSeasonName] = useState("");
+  const [selectedSeasonId, setSelectedSeasonId] = useState("");
   const [reportRole, setReportRole] = useState("all");
 
   useEffect(() => {
