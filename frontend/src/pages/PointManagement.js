@@ -357,7 +357,6 @@ const PointManagement = () => {
               <CardHeader className="flex flex-row items-center justify-between">
                 <CardTitle className="text-lg">Point History (Audit Log)</CardTitle>
                 <div className="flex items-center gap-2">
-                  <Input type="month" value={reportMonth} onChange={(e) => setReportMonth(e.target.value)} className="w-40" />
                   <Select value={reportRole} onValueChange={setReportRole}>
                     <SelectTrigger className="w-32"><SelectValue /></SelectTrigger>
                     <SelectContent>
@@ -366,7 +365,6 @@ const PointManagement = () => {
                       <SelectItem value="pod">POD</SelectItem>
                     </SelectContent>
                   </Select>
-                  <Button variant="outline" onClick={handleDownloadReport}><Download className="w-4 h-4 mr-2" />CSV</Button>
                 </div>
               </CardHeader>
               <CardContent>
@@ -378,7 +376,6 @@ const PointManagement = () => {
                           <th className="text-left py-3 px-4 font-medium">User</th>
                           <th className="text-center py-3 px-4 font-medium">Action</th>
                           <th className="text-center py-3 px-4 font-medium">Points</th>
-                          <th className="text-center py-3 px-4 font-medium">Month</th>
                           <th className="text-left py-3 px-4 font-medium">Remark</th>
                           <th className="text-left py-3 px-4 font-medium">By</th>
                           <th className="text-left py-3 px-4 font-medium">Date</th>
