@@ -53,7 +53,7 @@ const MySurveys = () => {
                 <CardContent className="p-4">
                   <div className="flex items-start justify-between">
                     <div className="space-y-2">
-                      <div className="flex items-center gap-2"><User className="w-4 h-4 text-primary" /><span className="font-semibold">{survey.name}</span><span className="text-sm text-muted-foreground">({survey.age} years)</span></div>
+                      <div className="flex items-center gap-2"><User className="w-4 h-4 text-primary" /><span className="font-semibold">{survey.patient_name || survey.name}</span><span className="text-sm text-muted-foreground">({survey.age} years)</span></div>
                       <div className="flex items-center gap-2 text-sm text-muted-foreground"><Phone className="w-4 h-4" /><span>{survey.phone}</span></div>
                       
                       {/* Camp Details */}
