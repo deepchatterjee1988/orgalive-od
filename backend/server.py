@@ -1197,28 +1197,22 @@ async def update_booking_status(booking_id: str, update: BookingUpdate, current_
 # ============== POINTS & AGGREGATION ==============
 @api_router.get("/my-points")
 async def get_my_points(current_user: dict = Depends(get_current_user)):
-    """HSO sees only their own aggregated points"""
+    """HSO sees only their own aggregated points - uses ACTIVE MONTH only"""
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    current_month = datetime.now(timezone.utc).strftime("%Y-%m")
+    active_month = await get_active_month()
     
-    # Check if current month is closed
-    is_closed = await db.closed_months.find_one({"month": current_month}, {"_id": 0})
-    
-    if is_closed:
-        # Month closed - show 0
-        return {"today_points": 0.0, "monthly_points": 0.0, "target": 0}
-    
-    # Get user's current_points from users collection
+    # Get user's current_points from users collection (SINGLE SOURCE for active month)
     user = await db.users.find_one({"id": current_user["id"]}, {"_id": 0, "current_points": 1})
     monthly_points = user.get("current_points", 0.0) if user else 0.0
     
-    # For today's points, still query from points collection
+    # For today's points, query from points collection for today only
     today_points = await get_user_points_for_period(current_user["id"], today, today)
     
     return {
         "today_points": today_points,
         "monthly_points": monthly_points,
-        "target": MONTHLY_TARGETS.get(current_user["role"], 20)
+        "target": MONTHLY_TARGETS.get(current_user["role"], 20),
+        "active_month": active_month
     }
 
 @api_router.get("/pod/team-points")
