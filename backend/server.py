@@ -1234,29 +1234,28 @@ async def update_booking_status(booking_id: str, update: BookingUpdate, current_
 # ============== POINTS & AGGREGATION ==============
 @api_router.get("/my-points")
 async def get_my_points(current_user: dict = Depends(get_current_user)):
-    """HSO sees only their own aggregated points - uses ACTIVE MONTH only"""
+    """User sees their own points - aggregated from active SEASON"""
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    active_month = await get_active_month()
+    season = await get_active_season()
+    season_start = season["start_date"]
     
-    # Get user's current_points from users collection (SINGLE SOURCE for active month)
-    user = await db.users.find_one({"id": current_user["id"]}, {"_id": 0, "current_points": 1})
-    monthly_points = user.get("current_points", 0.0) if user else 0.0
-    
-    # For today's points, query from points collection for today only
+    # Get points for active season
+    season_points = await get_user_points_in_season(current_user["id"])
     today_points = await get_user_points_for_period(current_user["id"], today, today)
     
     return {
         "today_points": today_points,
-        "monthly_points": monthly_points,
+        "monthly_points": season_points,  # Keep field name for frontend compatibility
         "target": MONTHLY_TARGETS.get(current_user["role"], 20),
-        "active_month": active_month
+        "active_season": season["name"],
+        "season_start": season_start
     }
 
 @api_router.get("/pod/team-points")
 async def get_pod_team_points(current_user: dict = Depends(require_roles(UserRole.POD))):
-    """POD sees only assigned HSOs with aggregated totals"""
+    """POD sees assigned HSOs with aggregated totals for active SEASON"""
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    start_of_month = datetime.now(timezone.utc).replace(day=1).strftime("%Y-%m-%d")
+    season_start = await get_season_start_date()
     
     hso_list = await db.users.find(
         {"pod_id": current_user["id"], "role": "hso", "is_active": True},
@@ -1265,31 +1264,31 @@ async def get_pod_team_points(current_user: dict = Depends(require_roles(UserRol
     
     team_data = []
     pod_today_total = 0
-    pod_monthly_total = 0
+    pod_season_total = 0
     
     for hso in hso_list:
         today_points = await get_user_points_for_period(hso["id"], today, today)
-        monthly_points = await get_user_points_for_period(hso["id"], start_of_month)
+        season_points = await get_user_points_for_period(hso["id"], season_start)
         pod_today_total += today_points
-        pod_monthly_total += monthly_points
+        pod_season_total += season_points
         team_data.append({
             "user_id": hso["id"],
             "user_name": hso["name"],
             "today_points": today_points,
-            "monthly_points": monthly_points
+            "monthly_points": season_points  # Keep field name for compatibility
         })
     
-    # Add POD's own
+    # Add POD's own points
     pod_today = await get_user_points_for_period(current_user["id"], today, today)
-    pod_monthly = await get_user_points_for_period(current_user["id"], start_of_month)
+    pod_season = await get_user_points_for_period(current_user["id"], season_start)
     pod_today_total += pod_today
-    pod_monthly_total += pod_monthly
+    pod_season_total += pod_season
     
     return {
         "team": team_data,
         "pod_aggregate": {
             "today_total": pod_today_total,
-            "monthly_total": pod_monthly_total,
+            "monthly_total": pod_season_total,  # Keep name for compatibility
             "target": MONTHLY_TARGETS["pod"],
             "hso_count": len(hso_list)
         }
@@ -1297,9 +1296,9 @@ async def get_pod_team_points(current_user: dict = Depends(require_roles(UserRol
 
 @api_router.get("/supervisor/team-points")
 async def get_supervisor_team_points(current_user: dict = Depends(require_roles(UserRole.SUPERVISOR))):
-    """Supervisor sees only assigned PODs with aggregated totals"""
+    """Supervisor sees assigned PODs with aggregated totals for active SEASON"""
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    start_of_month = datetime.now(timezone.utc).replace(day=1).strftime("%Y-%m-%d")
+    season_start = await get_season_start_date()
     
     pod_list = await db.users.find(
         {"supervisor_id": current_user["id"], "role": "pod", "is_active": True},
