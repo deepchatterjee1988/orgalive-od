@@ -121,6 +121,9 @@ backend:
       - working: true
         agent: "main"
         comment: "Verified system_state collection stores active month. Fixed DB inconsistency where Dec 2025 was closed but active month wasn't advanced."
+      - working: true
+        agent: "testing"
+        comment: "TESTED: Active month correctly shows 2026-01. System state API working perfectly."
 
   - task: "Month Closing API - Snapshot and Reset"
     implemented: true
@@ -133,6 +136,9 @@ backend:
       - working: true
         agent: "main"
         comment: "POST /api/admin/month/close creates snapshots, resets users.current_points to 0, advances system_state.active_month"
+      - working: true
+        agent: "testing"
+        comment: "TESTED: Month closing system fully working. 2 months closed (2025-11, 2025-12), points reset to 0, active month advanced to 2026-01."
 
   - task: "My Points API for HSO Dashboard"
     implemented: true
@@ -145,6 +151,9 @@ backend:
       - working: true
         agent: "main"
         comment: "GET /api/my-points returns users.current_points (0.0 after month close) and correct active_month from system_state"
+      - working: true
+        agent: "testing"
+        comment: "TESTED: HSO dashboard correctly shows 0.0 monthly points and 0.0 today points after month close. Active month 2026-01 displayed correctly."
 
   - task: "Support Message - User Send"
     implemented: true
@@ -157,6 +166,9 @@ backend:
       - working: true
         agent: "main"
         comment: "POST /api/support/send creates message. GET /api/support/my-messages returns user's messages"
+      - working: true
+        agent: "testing"
+        comment: "TESTED: HSO can send support messages successfully. Message creation returns proper message_id. HSO can view their sent messages."
 
   - task: "Support Message - Admin Inbox and Reply"
     implemented: true
@@ -169,6 +181,9 @@ backend:
       - working: true
         agent: "main"
         comment: "GET /api/admin/support/inbox returns all messages. POST /api/admin/support/reply updates message with admin reply"
+      - working: true
+        agent: "testing"
+        comment: "TESTED: Complete support flow working. Admin can view all messages in inbox, reply to messages, and HSO can see admin replies. Status updates work correctly."
 
   - task: "Month Report API for History"
     implemented: true
@@ -181,6 +196,9 @@ backend:
       - working: true
         agent: "main"
         comment: "GET /api/admin/month/report/{month} returns snapshot data for closed months with correct totals"
+      - working: true
+        agent: "testing"
+        comment: "TESTED: Historical reports working correctly. Closed month 2025-12 report contains 8 user records with proper snapshot data."
 
 frontend:
   - task: "HSO Dashboard Points Display"
