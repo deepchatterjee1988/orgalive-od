@@ -135,9 +135,11 @@ class HSO_API_Tester:
         
         # Test survey creation as HSO
         survey_data = {
-            "name": "Test Patient",
+            "patient_name": "Test Patient",
             "phone": "9876543210",
             "age": 35,
+            "camp_date": datetime.now().strftime("%Y-%m-%d"),
+            "camp_area": "Test Area",
             "blood_pressure": "120/80",
             "heart_rate": 72,
             "weight": 65.5,
