@@ -1291,74 +1291,106 @@ async def update_booking_status(booking_id: str, update: BookingUpdate, current_
     updated = await db.bookings.find_one({"id": booking_id}, {"_id": 0})
     return BookingResponse(**updated)
 
-# ============== POINTS & AGGREGATION ==============
+# ============== SIMPLIFIED POINTS SYSTEM ==============
+# Single "points" field in users collection - Admin edits directly
+# Aggregation: HSO = exact value, POD = own + HSOs, Supervisor = sum of PODs, Admin = sum of all
+
+async def get_user_points(user_id: str) -> float:
+    """Get the single points value from users collection"""
+    user = await db.users.find_one({"id": user_id}, {"_id": 0, "points": 1})
+    return float(user.get("points", 0)) if user else 0.0
+
+async def get_pod_total_points(pod_id: str) -> float:
+    """POD points = own points + SUM of HSOs under POD"""
+    pod_points = await get_user_points(pod_id)
+    hsos = await db.users.find({"pod_id": pod_id, "role": "hso", "is_active": True}, {"_id": 0, "id": 1}).to_list(100)
+    for hso in hsos:
+        pod_points += await get_user_points(hso["id"])
+    return pod_points
+
+async def get_supervisor_total_points(supervisor_id: str) -> float:
+    """Supervisor points = SUM of POD totals under Supervisor"""
+    total = 0.0
+    pods = await db.users.find({"supervisor_id": supervisor_id, "role": "pod", "is_active": True}, {"_id": 0, "id": 1}).to_list(100)
+    for pod in pods:
+        total += await get_pod_total_points(pod["id"])
+    return total
+
 @api_router.get("/my-points")
 async def get_my_points(current_user: dict = Depends(get_current_user)):
-    """User sees their own points - aggregated from active SEASON"""
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    season = await get_active_season()
-    season_start = season["start_date"]
-    
-    # Get points for active season
-    season_points = await get_user_points_in_season(current_user["id"])
-    today_points = await get_user_points_for_period(current_user["id"], today, today)
-    
-    return {
-        "today_points": today_points,
-        "monthly_points": season_points,  # Keep field name for frontend compatibility
-        "target": MONTHLY_TARGETS.get(current_user["role"], 20),
-        "active_season": season["name"],
-        "season_start": season_start
-    }
+    """User sees their exact points value set by Admin"""
+    points = await get_user_points(current_user["id"])
+    return {"points": points}
 
 @api_router.get("/pod/team-points")
 async def get_pod_team_points(current_user: dict = Depends(require_roles(UserRole.POD))):
-    """POD sees assigned HSOs with aggregated totals for active SEASON"""
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    season_start = await get_season_start_date()
-    
+    """POD sees own + HSOs with aggregated total"""
     hso_list = await db.users.find(
         {"pod_id": current_user["id"], "role": "hso", "is_active": True},
+        {"_id": 0, "id": 1, "name": 1, "points": 1}
+    ).to_list(100)
+    
+    team_data = []
+    for hso in hso_list:
+        team_data.append({
+            "user_id": hso["id"],
+            "user_name": hso["name"],
+            "points": float(hso.get("points", 0))
+        })
+    
+    # POD total = own + HSOs
+    your_point = await get_pod_total_points(current_user["id"])
+    
+    return {"team": team_data, "your_point": your_point}
+
+@api_router.get("/supervisor/team-points")
+async def get_supervisor_team_points(current_user: dict = Depends(require_roles(UserRole.SUPERVISOR))):
+    """Supervisor sees PODs with aggregated totals"""
+    pod_list = await db.users.find(
+        {"supervisor_id": current_user["id"], "role": "pod", "is_active": True},
         {"_id": 0, "id": 1, "name": 1}
     ).to_list(100)
     
     team_data = []
-    pod_today_total = 0
-    pod_season_total = 0
-    
-    for hso in hso_list:
-        today_points = await get_user_points_for_period(hso["id"], today, today)
-        season_points = await get_user_points_for_period(hso["id"], season_start)
-        pod_today_total += today_points
-        pod_season_total += season_points
+    for pod in pod_list:
+        hso_count = await db.users.count_documents({"pod_id": pod["id"], "role": "hso", "is_active": True})
+        pod_total = await get_pod_total_points(pod["id"])
         team_data.append({
-            "user_id": hso["id"],
-            "user_name": hso["name"],
-            "today_points": today_points,
-            "monthly_points": season_points  # Keep field name for compatibility
+            "user_id": pod["id"],
+            "user_name": pod["name"],
+            "hso_count": hso_count,
+            "points": pod_total
         })
     
-    # Add POD's own points
-    pod_today = await get_user_points_for_period(current_user["id"], today, today)
-    pod_season = await get_user_points_for_period(current_user["id"], season_start)
-    pod_today_total += pod_today
-    pod_season_total += pod_season
+    # Supervisor total = sum of all PODs
+    your_point = await get_supervisor_total_points(current_user["id"])
     
-    return {
-        "team": team_data,
-        "pod_aggregate": {
-            "today_total": pod_today_total,
-            "monthly_total": pod_season_total,  # Keep name for compatibility
-            "target": MONTHLY_TARGETS["pod"],
-            "hso_count": len(hso_list)
-        }
-    }
+    return {"team": team_data, "your_point": your_point}
 
-@api_router.get("/supervisor/team-points")
-async def get_supervisor_team_points(current_user: dict = Depends(require_roles(UserRole.SUPERVISOR))):
-    """Supervisor sees assigned PODs with aggregated totals for active SEASON"""
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    season_start = await get_season_start_date()
+@api_router.get("/admin/points-report")
+async def get_admin_points_report(current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN, UserRole.MANAGER))):
+    """Admin sees all users with their points - simplified single value"""
+    result = {"hso": [], "pod": [], "supervisor": [], "total_points": 0.0}
+    
+    # Get HSOs with their points
+    hsos = await db.users.find({"role": "hso", "is_active": True}, {"_id": 0, "id": 1, "name": 1, "points": 1}).to_list(500)
+    for u in hsos:
+        result["hso"].append({"user_id": u["id"], "user_name": u["name"], "points": float(u.get("points", 0))})
+    
+    # Get PODs with aggregated points
+    pods = await db.users.find({"role": "pod", "is_active": True}, {"_id": 0, "id": 1, "name": 1}).to_list(500)
+    for u in pods:
+        pod_total = await get_pod_total_points(u["id"])
+        result["pod"].append({"user_id": u["id"], "user_name": u["name"], "points": pod_total})
+    
+    # Get Supervisors with aggregated points
+    supervisors = await db.users.find({"role": "supervisor", "is_active": True}, {"_id": 0, "id": 1, "name": 1}).to_list(500)
+    for u in supervisors:
+        sup_total = await get_supervisor_total_points(u["id"])
+        result["supervisor"].append({"user_id": u["id"], "user_name": u["name"], "points": sup_total})
+        result["total_points"] += sup_total
+    
+    return result
     
     pod_list = await db.users.find(
         {"supervisor_id": current_user["id"], "role": "pod", "is_active": True},
