@@ -906,8 +906,11 @@ async def close_month(data: MonthCloseRequest, current_user: dict = Depends(requ
     }
     await db.closed_months.insert_one(close_record)
     
-    # 3. Note: Points in db.points remain for historical queries
-    # Dashboards will filter by current month, so closed month data is archived
+    # 3. RESET users.current_points to 0 for all users
+    await db.users.update_many(
+        {"role": {"$in": ["hso", "pod", "supervisor", "manager"]}},
+        {"$set": {"current_points": 0.0}}
+    )
     
     return {"message": f"Month {data.month} closed successfully", "users_snapshot": snapshots_created}
 
