@@ -11,7 +11,7 @@ import { Calendar } from "../components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "../components/ui/popover";
 import { toast } from "sonner";
 import { format } from "date-fns";
-import { ArrowLeft, Download, FileText, CalendarIcon, Loader2 } from "lucide-react";
+import { ArrowLeft, Download, FileText, CalendarIcon, Loader2, AlertCircle } from "lucide-react";
 import { cn } from "../lib/utils";
 
 const Reports = () => {
