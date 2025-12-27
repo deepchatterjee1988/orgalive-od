@@ -387,7 +387,6 @@ const PointManagement = () => {
                             <td className="py-3 px-4 font-medium">{h.user_name}</td>
                             <td className="text-center py-3 px-4"><Badge className={h.action_type === "assign" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}>{h.action_type === "assign" ? "Assign" : "Adjust"}</Badge></td>
                             <td className="text-center py-3 px-4"><span className={h.points >= 0 ? "text-emerald-600 font-semibold" : "text-red-600 font-semibold"}>{h.points >= 0 ? `+${h.points.toFixed(2)}` : h.points.toFixed(2)}</span></td>
-                            <td className="text-center py-3 px-4">{h.month}</td>
                             <td className="py-3 px-4 text-muted-foreground">{h.remark || "-"}</td>
                             <td className="py-3 px-4">{h.created_by_name}</td>
                             <td className="py-3 px-4 text-muted-foreground">{format(new Date(h.created_at), "MMM dd, HH:mm")}</td>
