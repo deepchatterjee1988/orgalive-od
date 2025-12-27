@@ -21,6 +21,7 @@ const Reports = () => {
   const [reportType, setReportType] = useState("surveys");
   const [startDate, setStartDate] = useState(null);
   const [endDate, setEndDate] = useState(null);
+  const [error, setError] = useState(null);
 
   useEffect(() => {
     document.title = "Orgalive Health - Reports";
