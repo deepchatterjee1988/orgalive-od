@@ -60,7 +60,7 @@ const TreeNode = ({ node, level = 0 }) => {
               <ClipboardList className="w-3 h-3" /> {node.survey_count} surveys
             </span>
             <span className="flex items-center gap-1">
-              <Target className="w-3 h-3" /> {(node.monthly_points || 0).toFixed(2)} pts
+              <Target className="w-3 h-3" /> {(node.points || 0).toFixed(2)} pts
             </span>
           </div>
         </div>
