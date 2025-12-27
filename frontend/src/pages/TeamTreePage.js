@@ -110,14 +110,18 @@ const TeamTreePage = () => {
 
     const countNode = (node) => {
       totalSurveys += node.survey_count || 0;
-      totalPoints += node.points || 0;
       totalMembers += 1;
       if (node.children) {
         node.children.forEach(countNode);
       }
     };
 
-    treeData.forEach(countNode);
+    // Points: only sum root-level nodes (avoid double counting)
+    treeData.forEach(node => {
+      totalPoints += node.points || 0;
+      countNode(node);
+    });
+    
     return { totalSurveys, totalPoints, totalMembers };
   };
 
