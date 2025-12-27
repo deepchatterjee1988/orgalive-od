@@ -475,14 +475,7 @@ async def add_points(user_id: str, user_name: str, activity_type: str, points: i
         await db.points.insert_one(record)
 
 async def get_user_points_for_period(user_id: str, start_date: str, end_date: str = None):
-    """Get points for a user - ONLY for active month, use snapshots for closed months"""
-    active_month = await get_active_month()
-    request_month = start_date[:7]  # YYYY-MM
-    
-    # If requesting a closed month (not active), return 0 - use snapshots via separate API
-    if request_month != active_month:
-        return 0.0
-    
+    """Get points for a user - filtered by date range"""
     query = {"user_id": user_id, "date": {"$gte": start_date}}
     if end_date:
         query["date"]["$lte"] = end_date
@@ -492,6 +485,11 @@ async def get_user_points_for_period(user_id: str, start_date: str, end_date: st
     ]
     result = await db.points.aggregate(pipeline).to_list(1)
     return result[0]["total"] if result else 0.0
+
+async def get_user_points_in_season(user_id: str):
+    """Get total points for a user in the ACTIVE SEASON"""
+    season_start = await get_season_start_date()
+    return await get_user_points_for_period(user_id, season_start)
 
 async def get_hso_ids_for_pod(pod_id: str):
     return [u["id"] async for u in db.users.find({"pod_id": pod_id, "role": "hso"}, {"id": 1})]
