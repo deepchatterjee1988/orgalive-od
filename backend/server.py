@@ -1565,8 +1565,8 @@ async def build_leader_node(leader: dict, start_of_month: str, include_children:
 
 @api_router.get("/team-tree")
 async def get_team_tree(current_user: dict = Depends(get_current_user)):
-    """Hierarchical tree view based on role"""
-    start_of_month = datetime.now(timezone.utc).replace(day=1).strftime("%Y-%m-%d")
+    """Hierarchical tree view based on role - uses ACTIVE SEASON"""
+    season_start = await get_season_start_date()
     role = current_user["role"]
     
     if role == UserRole.HSO.value:
@@ -1574,17 +1574,17 @@ async def get_team_tree(current_user: dict = Depends(get_current_user)):
     
     # POD: sees HSOs under them
     if role == UserRole.POD.value:
-        pod_node = await build_pod_node(current_user, start_of_month)
+        pod_node = await build_pod_node(current_user, season_start)
         return {"tree": [pod_node], "role": "pod"}
     
     # Supervisor: sees POD → HSO tree
     if role == UserRole.SUPERVISOR.value:
-        supervisor_node = await build_supervisor_node(current_user, start_of_month)
+        supervisor_node = await build_supervisor_node(current_user, season_start)
         return {"tree": [supervisor_node], "role": "supervisor"}
     
     # Leader (Manager): sees Supervisor → POD → HSO tree under them
     if role == UserRole.MANAGER.value:
-        leader_node = await build_leader_node(current_user, start_of_month)
+        leader_node = await build_leader_node(current_user, season_start)
         return {"tree": [leader_node], "role": "manager"}
     
     # Super Admin: sees full Leader → Supervisor → POD → HSO tree
@@ -1597,7 +1597,7 @@ async def get_team_tree(current_user: dict = Depends(get_current_user)):
             {"_id": 0, "id": 1, "name": 1}
         ).to_list(100)
         for leader in leaders:
-            leader_node = await build_leader_node(leader, start_of_month)
+            leader_node = await build_leader_node(leader, season_start)
             tree.append(leader_node)
         
         # Get unassigned Supervisors (no leader)
@@ -1606,7 +1606,7 @@ async def get_team_tree(current_user: dict = Depends(get_current_user)):
             {"_id": 0, "id": 1, "name": 1}
         ).to_list(100)
         for sup in unassigned_supervisors:
-            sup_node = await build_supervisor_node(sup, start_of_month)
+            sup_node = await build_supervisor_node(sup, season_start)
             sup_node["unassigned"] = True
             tree.append(sup_node)
         
@@ -1616,7 +1616,7 @@ async def get_team_tree(current_user: dict = Depends(get_current_user)):
             {"_id": 0, "id": 1, "name": 1}
         ).to_list(100)
         for pod in unassigned_pods:
-            pod_node = await build_pod_node(pod, start_of_month)
+            pod_node = await build_pod_node(pod, season_start)
             pod_node["unassigned"] = True
             tree.append(pod_node)
         
