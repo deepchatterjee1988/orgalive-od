@@ -2,7 +2,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { Button } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "./ui/dropdown-menu";
-import { Home, ClipboardList, Calendar, Users, FileText, LogOut, Menu, User, ChevronRight, Bell, Video, Award, Package, CalendarCheck, Settings, GitBranch, Target } from "lucide-react";
+import { Home, ClipboardList, Calendar, Users, FileText, LogOut, Menu, User, ChevronRight, Bell, Video, Award, Package, CalendarCheck, Settings, GitBranch, Target, HelpCircle, Inbox } from "lucide-react";
 
 const roleLabels = {
   hso: "Health Service Officer",
@@ -25,6 +25,7 @@ const Layout = ({ children, title }) => {
           { icon: ClipboardList, label: "Survey", path: "/hso/survey" },
           { icon: CalendarCheck, label: "Follow-ups", path: "/hso/follow-ups" },
           { icon: FileText, label: "My Work", path: "/hso/my-surveys" },
+          { icon: HelpCircle, label: "Help", path: "/support" },
         ];
       case "pod":
         return [
@@ -33,6 +34,7 @@ const Layout = ({ children, title }) => {
           { icon: CalendarCheck, label: "Follow-ups", path: "/hso/follow-ups" },
           { icon: FileText, label: "Records", path: "/hso/my-surveys" },
           { icon: GitBranch, label: "Team Tree", path: "/team-tree" },
+          { icon: HelpCircle, label: "Help", path: "/support" },
         ];
       case "supervisor":
         return [
@@ -43,6 +45,7 @@ const Layout = ({ children, title }) => {
           { icon: Bell, label: "Offers", path: "/offers" },
           { icon: Video, label: "Training", path: "/training" },
           { icon: Award, label: "Performers", path: "/performers" },
+          { icon: HelpCircle, label: "Help", path: "/support" },
         ];
       case "manager":
         return [
@@ -52,6 +55,7 @@ const Layout = ({ children, title }) => {
           { icon: Bell, label: "Offers", path: "/offers" },
           { icon: Video, label: "Training", path: "/training" },
           { icon: Award, label: "Performers", path: "/performers" },
+          { icon: HelpCircle, label: "Help", path: "/support" },
         ];
       case "super_admin":
         return [
@@ -64,6 +68,7 @@ const Layout = ({ children, title }) => {
           { icon: Bell, label: "Offers", path: "/offers" },
           { icon: Video, label: "Training", path: "/training" },
           { icon: Award, label: "Performers", path: "/performers" },
+          { icon: Inbox, label: "Support", path: "/admin/support" },
         ];
       default:
         return [];
