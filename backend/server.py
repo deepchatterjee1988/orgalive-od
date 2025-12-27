@@ -355,6 +355,59 @@ class UserAssignment(BaseModel):
     user_id: str
     target_id: str
 
+# Support Message Models
+class SupportMessageCreate(BaseModel):
+    subject: str
+    message: str
+
+class SupportMessageReply(BaseModel):
+    message_id: str
+    reply: str
+    status: str = "REPLIED"  # OPEN, REPLIED, CLOSED
+
+class SupportMessageResponse(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    sender_id: str
+    sender_name: str
+    sender_role: str
+    subject: str
+    message: str
+    status: str = "OPEN"
+    admin_reply: Optional[str] = None
+    created_at: str
+    replied_at: Optional[str] = None
+
+# ============== SYSTEM STATE HELPER ==============
+async def get_active_month():
+    """Get the current active month from system_state - SINGLE SOURCE OF TRUTH"""
+    state = await db.system_state.find_one({"key": "active_month"}, {"_id": 0})
+    if not state:
+        # Initialize with current calendar month
+        current_month = datetime.now(timezone.utc).strftime("%Y-%m")
+        await db.system_state.insert_one({
+            "key": "active_month",
+            "value": current_month,
+            "last_closed_month": None,
+            "last_closing_date": None,
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        })
+        return current_month
+    return state["value"]
+
+async def set_active_month(month: str, last_closed_month: str = None):
+    """Set the current active month"""
+    await db.system_state.update_one(
+        {"key": "active_month"},
+        {"$set": {
+            "value": month,
+            "last_closed_month": last_closed_month,
+            "last_closing_date": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat()
+        }},
+        upsert=True
+    )
+
 # ============== HELPER FUNCTIONS ==============
 def hash_password(password: str) -> str:
     return bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
