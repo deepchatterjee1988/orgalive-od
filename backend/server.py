@@ -984,6 +984,17 @@ async def get_closed_months(current_user: dict = Depends(require_roles(UserRole.
     closed = await db.closed_months.find({}, {"_id": 0}).sort("month", -1).to_list(100)
     return closed
 
+@api_router.get("/system/active-month")
+async def get_system_active_month(current_user: dict = Depends(get_current_user)):
+    """Get the current active month - SINGLE SOURCE OF TRUTH"""
+    active_month = await get_active_month()
+    state = await db.system_state.find_one({"key": "active_month"}, {"_id": 0})
+    return {
+        "active_month": active_month,
+        "last_closed_month": state.get("last_closed_month") if state else None,
+        "last_closing_date": state.get("last_closing_date") if state else None
+    }
+
 @api_router.get("/admin/month/is-closed/{month}")
 async def check_month_closed(month: str, current_user: dict = Depends(get_current_user)):
     """Check if a specific month is closed"""
