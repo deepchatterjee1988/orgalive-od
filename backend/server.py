@@ -701,26 +701,11 @@ async def assign_points(data: ManualPointAssign, current_user: dict = Depends(re
     if user["role"] not in [UserRole.HSO.value, UserRole.POD.value]:
         raise HTTPException(status_code=400, detail="Points can only be assigned to HSO or POD")
     
-    current_month = datetime.now(timezone.utc).strftime("%Y-%m")
-    
-    # Add to points collection with TODAY's date (not month start)
-    point_record = {
-        "id": str(uuid.uuid4()),
-        "user_id": data.user_id,
-        "user_name": user["name"],
-        "activity_type": "admin_assign",
-        "points": data.points,
-        "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),  # Today's date
-        "created_at": datetime.now(timezone.utc).isoformat()
-    }
-    await db.points.insert_one(point_record)
-    
-    # Update users.current_points (only for current month assignments)
-    if data.month == current_month:
-        await db.users.update_one(
-            {"id": data.user_id},
-            {"$inc": {"current_points": data.points}}
-        )
+    # Directly set the points value in users collection (SINGLE SOURCE OF TRUTH)
+    await db.users.update_one(
+        {"id": data.user_id},
+        {"$set": {"points": float(data.points)}}
+    )
     
     # Save to history for audit
     history_record = {
@@ -728,7 +713,7 @@ async def assign_points(data: ManualPointAssign, current_user: dict = Depends(re
         "user_id": data.user_id,
         "user_name": user["name"],
         "points": data.points,
-        "month": data.month,
+        "month": datetime.now(timezone.utc).strftime("%Y-%m"),
         "action_type": "assign",
         "remark": data.remark,
         "created_by": current_user["id"],
@@ -737,22 +722,22 @@ async def assign_points(data: ManualPointAssign, current_user: dict = Depends(re
     }
     await db.point_history.insert_one(history_record)
     
-    return {"message": f"Assigned {data.points} points to {user['name']}", "record_id": point_record["id"]}
+    return {"message": f"Set {data.points} points for {user['name']}", "record_id": history_record["id"]}
 
 @api_router.post("/admin/points/adjust")
 async def adjust_points(data: PointAdjustment, current_user: dict = Depends(require_roles(UserRole.SUPER_ADMIN))):
-    """Admin adjusts (increase/decrease) points for a user"""
+    """Admin adjusts (increase/decrease) points for a user - directly updates users.points"""
     user = await db.users.find_one({"id": data.user_id}, {"_id": 0})
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     if user["role"] not in [UserRole.HSO.value, UserRole.POD.value]:
         raise HTTPException(status_code=400, detail="Points can only be adjusted for HSO or POD")
     
-    current_month = datetime.now(timezone.utc).strftime("%Y-%m")
-    
-    # Add adjustment to points collection with TODAY's date
-    point_record = {
-        "id": str(uuid.uuid4()),
+    # Directly increment/decrement the points value in users collection
+    await db.users.update_one(
+        {"id": data.user_id},
+        {"$inc": {"points": float(data.points)}}
+    )
         "user_id": data.user_id,
         "user_name": user["name"],
         "activity_type": "admin_adjust",
