@@ -53,8 +53,10 @@ const MySurveys = () => {
           <Button onClick={() => navigate("/hso/survey")} data-testid="new-survey-btn"><ClipboardList className="w-4 h-4 mr-2" />New Survey</Button>
         </div>
 
-        {surveys.length === 0 ? (
-          <Card className="card-shadow"><CardContent className="flex flex-col items-center justify-center py-16"><ClipboardList className="w-16 h-16 text-muted-foreground/30 mb-4" /><p className="text-lg font-medium text-muted-foreground">No surveys yet</p><Button className="mt-6" onClick={() => navigate("/hso/survey")}>Create Survey</Button></CardContent></Card>
+        {error ? (
+          <Card className="card-shadow"><CardContent className="flex flex-col items-center justify-center py-16"><ClipboardList className="w-16 h-16 text-muted-foreground/30 mb-4" /><p className="text-lg font-medium text-destructive">{error}</p><Button className="mt-6" onClick={fetchSurveys}>Retry</Button></CardContent></Card>
+        ) : surveys.length === 0 ? (
+          <Card className="card-shadow"><CardContent className="flex flex-col items-center justify-center py-16"><ClipboardList className="w-16 h-16 text-muted-foreground/30 mb-4" /><p className="text-lg font-medium text-muted-foreground">No surveys submitted yet</p><Button className="mt-6" onClick={() => navigate("/hso/survey")}>Create Survey</Button></CardContent></Card>
         ) : (
           <div className="grid gap-4">
             {surveys.map((survey, index) => (
