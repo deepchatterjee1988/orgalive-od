@@ -95,6 +95,13 @@ const Reports = () => {
 
             {(startDate || endDate) && <Button variant="ghost" size="sm" onClick={() => { setStartDate(null); setEndDate(null); }} className="text-muted-foreground">Clear dates</Button>}
 
+            {error && (
+              <div className="p-4 bg-destructive/10 border border-destructive/20 rounded-lg flex items-center gap-2 text-destructive">
+                <AlertCircle className="w-5 h-5" />
+                <span>{error}</span>
+              </div>
+            )}
+
             <Button size="lg" className="w-full h-12 rounded-full font-semibold" onClick={handleExport} disabled={loading} data-testid="export-btn">{loading ? <><Loader2 className="w-5 h-5 mr-2 animate-spin" />Generating...</> : <><Download className="w-5 h-5 mr-2" />Download CSV</>}</Button>
           </CardContent>
         </Card>
