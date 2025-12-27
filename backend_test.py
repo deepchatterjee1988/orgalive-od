@@ -117,7 +117,7 @@ class HSO_API_Tester:
         """Test getting user profile"""
         print("\n👤 Testing user profiles...")
         
-        for role in ['hso', 'pod', 'supervisor', 'manager']:
+        for role in ['hso', 'pod', 'super_admin']:
             success, response = self.test_api_endpoint(
                 'GET', 'auth/me', 200,
                 headers=self.get_auth_header(role),
