@@ -382,35 +382,32 @@ class SupportMessageResponse(BaseModel):
     created_at: str
     replied_at: Optional[str] = None
 
-# ============== SYSTEM STATE HELPER ==============
-async def get_active_month():
-    """Get the current active month from system_state - SINGLE SOURCE OF TRUTH"""
-    state = await db.system_state.find_one({"key": "active_month"}, {"_id": 0})
-    if not state:
-        # Initialize with current calendar month
-        current_month = datetime.now(timezone.utc).strftime("%Y-%m")
-        await db.system_state.insert_one({
-            "key": "active_month",
-            "value": current_month,
-            "last_closed_month": None,
-            "last_closing_date": None,
-            "updated_at": datetime.now(timezone.utc).isoformat()
-        })
-        return current_month
-    return state["value"]
+# ============== SEASON SYSTEM HELPER ==============
+async def get_active_season():
+    """Get the current active season - SINGLE SOURCE OF TRUTH"""
+    season = await db.seasons.find_one({"is_active": True}, {"_id": 0})
+    if not season:
+        # Initialize first season starting today
+        today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        new_season = {
+            "id": str(uuid.uuid4()),
+            "name": "Season 1",
+            "start_date": today,
+            "end_date": None,
+            "is_active": True,
+            "created_by": "system",
+            "created_by_name": "System",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "total_users": 0
+        }
+        await db.seasons.insert_one(new_season)
+        return new_season
+    return season
 
-async def set_active_month(month: str, last_closed_month: str = None):
-    """Set the current active month"""
-    await db.system_state.update_one(
-        {"key": "active_month"},
-        {"$set": {
-            "value": month,
-            "last_closed_month": last_closed_month,
-            "last_closing_date": datetime.now(timezone.utc).isoformat(),
-            "updated_at": datetime.now(timezone.utc).isoformat()
-        }},
-        upsert=True
-    )
+async def get_season_start_date():
+    """Get the start date of active season for filtering points"""
+    season = await get_active_season()
+    return season["start_date"]
 
 # ============== HELPER FUNCTIONS ==============
 def hash_password(password: str) -> str:
