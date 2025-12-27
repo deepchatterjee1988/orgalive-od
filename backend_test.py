@@ -85,10 +85,9 @@ class HSO_API_Tester:
         print("\n🔐 Testing authentication...")
         
         test_users = [
-            {"username": "hso1", "password": "hso123", "role": "hso"},
-            {"username": "pod1", "password": "pod123", "role": "pod"},
-            {"username": "supervisor1", "password": "super123", "role": "supervisor"},
-            {"username": "manager1", "password": "manager123", "role": "manager"}
+            {"username": "superadmin", "password": "admin123", "role": "super_admin"},
+            {"username": "hsoone", "password": "test123", "role": "hso"},
+            {"username": "pod2", "password": "pod123", "role": "pod"}
         ]
         
         for user in test_users:
