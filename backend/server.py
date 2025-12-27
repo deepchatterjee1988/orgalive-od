@@ -629,17 +629,26 @@ async def assign_points(data: ManualPointAssign, current_user: dict = Depends(re
     if user["role"] not in [UserRole.HSO.value, UserRole.POD.value]:
         raise HTTPException(status_code=400, detail="Points can only be assigned to HSO or POD")
     
-    # Add to points collection
+    current_month = datetime.now(timezone.utc).strftime("%Y-%m")
+    
+    # Add to points collection with TODAY's date (not month start)
     point_record = {
         "id": str(uuid.uuid4()),
         "user_id": data.user_id,
         "user_name": user["name"],
         "activity_type": "admin_assign",
         "points": data.points,
-        "date": data.month + "-01",  # First day of month
+        "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),  # Today's date
         "created_at": datetime.now(timezone.utc).isoformat()
     }
     await db.points.insert_one(point_record)
+    
+    # Update users.current_points (only for current month assignments)
+    if data.month == current_month:
+        await db.users.update_one(
+            {"id": data.user_id},
+            {"$inc": {"current_points": data.points}}
+        )
     
     # Save to history for audit
     history_record = {
