@@ -1545,19 +1545,17 @@ async def build_leader_node(leader: dict, _unused: str = None, include_children:
             {"_id": 0, "id": 1, "name": 1}
         ).to_list(100)
         for sup in supervisors:
-            sup_node = await build_supervisor_node(sup, start_of_month)
+            sup_node = await build_supervisor_node(sup)
             node["children"].append(sup_node)
-            # Aggregate: add children's surveys and points
             node["survey_count"] += sup_node["survey_count"]
-            node["monthly_points"] += sup_node["monthly_points"]
+            node["points"] += sup_node["points"]
     
     node["assigned_count"] = len(node["children"])
     return node
 
 @api_router.get("/team-tree")
 async def get_team_tree(current_user: dict = Depends(get_current_user)):
-    """Hierarchical tree view based on role - uses ACTIVE SEASON"""
-    season_start = await get_season_start_date()
+    """Hierarchical tree view based on role - uses simple points"""
     role = current_user["role"]
     
     if role == UserRole.HSO.value:
@@ -1565,17 +1563,17 @@ async def get_team_tree(current_user: dict = Depends(get_current_user)):
     
     # POD: sees HSOs under them
     if role == UserRole.POD.value:
-        pod_node = await build_pod_node(current_user, season_start)
+        pod_node = await build_pod_node(current_user)
         return {"tree": [pod_node], "role": "pod"}
     
     # Supervisor: sees POD → HSO tree
     if role == UserRole.SUPERVISOR.value:
-        supervisor_node = await build_supervisor_node(current_user, season_start)
+        supervisor_node = await build_supervisor_node(current_user)
         return {"tree": [supervisor_node], "role": "supervisor"}
     
     # Leader (Manager): sees Supervisor → POD → HSO tree under them
     if role == UserRole.MANAGER.value:
-        leader_node = await build_leader_node(current_user, season_start)
+        leader_node = await build_leader_node(current_user)
         return {"tree": [leader_node], "role": "manager"}
     
     # Super Admin: sees full Leader → Supervisor → POD → HSO tree
