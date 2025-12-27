@@ -1794,18 +1794,51 @@ async def export_reports(report_type: str = "surveys", start_date: Optional[str]
         writer.writerow(["ID", "Name", "Phone", "Age", "Camp Date", "Camp Area", "BP", "HR", "Weight", "Height", "Follow-up", "Created By", "Created At"])
         surveys = await db.surveys.find(query, {"_id": 0}).to_list(10000)
         for s in surveys:
-            writer.writerow([s["id"], s["name"], s["phone"], s["age"], s.get("camp_date", ""), s.get("camp_area", ""), s.get("blood_pressure", ""), s.get("heart_rate", ""), s.get("weight", ""), s.get("height", ""), s.get("follow_up_required", False), s["created_by_name"], s["created_at"]])
+            # Handle legacy data and missing fields safely
+            name = s.get("patient_name") or s.get("name") or ""
+            writer.writerow([
+                s.get("id", ""),
+                name,
+                s.get("phone", ""),
+                s.get("age", ""),
+                s.get("camp_date", ""),
+                s.get("camp_area", ""),
+                s.get("blood_pressure", ""),
+                s.get("heart_rate", ""),
+                s.get("weight", ""),
+                s.get("height", ""),
+                s.get("follow_up_required", False),
+                s.get("created_by_name", ""),
+                s.get("created_at", "")
+            ])
     elif report_type == "bookings":
         writer.writerow(["ID", "Customer", "Phone", "Booking Date", "Products", "Total Points", "Status", "Created By", "Created At"])
         bookings = await db.bookings.find(query, {"_id": 0}).to_list(10000)
         for b in bookings:
-            products = ", ".join([p["product_name"] for p in b.get("products", [])])
-            writer.writerow([b["id"], b["customer_name"], b["phone"], b["booking_date"], products, b.get("total_points", 0), b["status"], b["created_by_name"], b["created_at"]])
+            products = ", ".join([p.get("product_name", "") for p in b.get("products", [])])
+            writer.writerow([
+                b.get("id", ""),
+                b.get("customer_name", ""),
+                b.get("phone", ""),
+                b.get("booking_date", ""),
+                products,
+                b.get("total_points", 0),
+                b.get("status", ""),
+                b.get("created_by_name", ""),
+                b.get("created_at", "")
+            ])
     elif report_type == "points":
         writer.writerow(["User ID", "User Name", "Activity", "Points", "Date", "Created At"])
         points = await db.points.find(query, {"_id": 0}).to_list(10000)
         for p in points:
-            writer.writerow([p["user_id"], p["user_name"], p["activity_type"], p["points"], p["date"], p["created_at"]])
+            writer.writerow([
+                p.get("user_id", ""),
+                p.get("user_name", ""),
+                p.get("activity_type", ""),
+                p.get("points", 0),
+                p.get("date", ""),
+                p.get("created_at", "")
+            ])
     
     output.seek(0)
     return StreamingResponse(iter([output.getvalue()]), media_type="text/csv", headers={"Content-Disposition": f"attachment; filename={report_type}_report.csv"})
