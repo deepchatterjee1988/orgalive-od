@@ -29,12 +29,20 @@ const Reports = () => {
 
   const handleExport = async () => {
     setLoading(true);
+    setError(null);
     try {
       let url = `${API_URL}/reports/export?report_type=${reportType}`;
       if (startDate) url += `&start_date=${format(startDate, "yyyy-MM-dd")}`;
       if (endDate) url += `&end_date=${format(endDate, "yyyy-MM-dd")}`;
 
       const response = await axios.get(url, { headers: getAuthHeader(), responseType: "blob" });
+      
+      // Check if response is empty or error
+      if (response.data.size === 0) {
+        toast.info("No data found for selected criteria");
+        return;
+      }
+      
       const blob = new Blob([response.data], { type: "text/csv" });
       const downloadUrl = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
@@ -46,7 +54,14 @@ const Reports = () => {
       window.URL.revokeObjectURL(downloadUrl);
       toast.success("Report downloaded successfully!");
     } catch (error) {
-      toast.error("Failed to export report");
+      console.error("Export error:", error);
+      if (error.response?.status === 401 || error.response?.status === 403) {
+        setError("You don't have permission to download reports");
+        toast.error("Authentication required");
+      } else {
+        setError("Failed to download report. Please try again.");
+        toast.error("Export failed");
+      }
     } finally {
       setLoading(false);
     }
