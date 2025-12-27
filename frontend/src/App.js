@@ -108,12 +108,14 @@ function App() {
           <Route path="/admin/products" element={<ProtectedRoute allowedRoles={["super_admin"]}><ProductMaster /></ProtectedRoute>} />
           <Route path="/admin/points" element={<ProtectedRoute allowedRoles={["super_admin"]}><PointManagement /></ProtectedRoute>} />
           <Route path="/admin/reports" element={<ProtectedRoute allowedRoles={["supervisor", "manager", "super_admin"]}><Reports /></ProtectedRoute>} />
+          <Route path="/admin/support" element={<ProtectedRoute allowedRoles={["super_admin"]}><AdminSupportInbox /></ProtectedRoute>} />
           
           {/* Common Routes */}
           <Route path="/team-tree" element={<ProtectedRoute allowedRoles={["pod", "supervisor", "manager", "super_admin"]}><TeamTreePage /></ProtectedRoute>} />
           <Route path="/offers" element={<ProtectedRoute allowedRoles={["hso", "pod", "supervisor", "manager", "super_admin"]}><OffersPage /></ProtectedRoute>} />
           <Route path="/training" element={<ProtectedRoute allowedRoles={["hso", "pod", "supervisor", "manager", "super_admin"]}><TrainingPage /></ProtectedRoute>} />
           <Route path="/performers" element={<ProtectedRoute allowedRoles={["hso", "pod", "supervisor", "manager", "super_admin"]}><PerformersPage /></ProtectedRoute>} />
+          <Route path="/support" element={<ProtectedRoute allowedRoles={["hso", "pod", "supervisor", "manager"]}><SupportPage /></ProtectedRoute>} />
         </Routes>
       </BrowserRouter>
       <Toaster position="top-center" richColors />
