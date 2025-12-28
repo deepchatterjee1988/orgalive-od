@@ -120,20 +120,6 @@ const LoginPage = () => {
                   {loading ? <><Loader2 className="w-5 h-5 mr-2 animate-spin" />Signing in...</> : "Sign In"}
                 </Button>
               </form>
-
-              <div className="mt-6 pt-6 border-t">
-                <p className="text-sm text-muted-foreground text-center mb-4">First time? Create demo accounts</p>
-                <Button variant="outline" className="w-full h-11 rounded-full" onClick={handleSeedData} disabled={seeding} data-testid="seed-data-btn">
-                  {seeding ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Creating...</> : "Create Demo Users"}
-                </Button>
-                <div className="mt-4 text-xs text-muted-foreground text-center space-y-1">
-                  <p><strong>Super Admin:</strong> superadmin / admin123</p>
-                  <p><strong>Manager:</strong> manager1 / manager123</p>
-                  <p><strong>Supervisor:</strong> supervisor1 / super123</p>
-                  <p><strong>POD:</strong> pod1 / pod123</p>
-                  <p><strong>HSO:</strong> hso1 / hso123</p>
-                </div>
-              </div>
             </CardContent>
           </Card>
         </div>
