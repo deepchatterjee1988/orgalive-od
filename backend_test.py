@@ -356,8 +356,8 @@ class OrgaliveRegressionTester:
         )
         
         message_id = None
-        if success and 'id' in response:
-            message_id = response.get('id')
+        if success and 'message_id' in response:
+            message_id = response.get('message_id')
             self.log_test("Support message creation", True)
             print(f"   Message ID: {message_id}")
         else:
