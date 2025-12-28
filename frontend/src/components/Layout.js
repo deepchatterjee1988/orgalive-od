@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { Button } from "./ui/button";
@@ -16,6 +17,39 @@ const Layout = ({ children, title }) => {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+
+  // Hide Emergent branding badge
+  useEffect(() => {
+    const hideBadge = () => {
+      const badge = document.getElementById('emergent-badge');
+      if (badge) {
+        badge.style.display = 'none';
+      }
+      // Also hide any link with emergent.sh that is fixed positioned
+      document.querySelectorAll('a[href*="emergent.sh"]').forEach(el => {
+        if (el.style.position === 'fixed' || window.getComputedStyle(el).position === 'fixed') {
+          el.style.display = 'none';
+        }
+      });
+    };
+    
+    // Run immediately
+    hideBadge();
+    
+    // Run again after a short delay to catch dynamically injected elements
+    const timeoutId = setTimeout(hideBadge, 500);
+    const timeoutId2 = setTimeout(hideBadge, 1500);
+    
+    // Also use MutationObserver to detect when the badge is added
+    const observer = new MutationObserver(hideBadge);
+    observer.observe(document.body, { childList: true, subtree: true });
+    
+    return () => {
+      clearTimeout(timeoutId);
+      clearTimeout(timeoutId2);
+      observer.disconnect();
+    };
+  }, []);
 
   const getNavItems = () => {
     switch (user?.role) {
