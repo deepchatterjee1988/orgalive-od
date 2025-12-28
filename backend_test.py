@@ -5,7 +5,7 @@ import sys
 import json
 from datetime import datetime, timedelta
 
-class HSO_API_Tester:
+class OrgaliveRegressionTester:
     def __init__(self, base_url="https://orgalive-pulse.preview.emergentagent.com"):
         self.base_url = base_url
         self.tokens = {}
