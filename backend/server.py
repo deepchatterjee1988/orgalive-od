@@ -1787,7 +1787,7 @@ async def export_reports(report_type: str = "surveys", start_date: Optional[str]
     writer = csv.writer(output)
     
     if report_type == "surveys":
-        writer.writerow(["ID", "Name", "Phone", "Age", "Camp Date", "Camp Area", "BP", "HR", "Weight", "Height", "Follow-up", "Created By", "Created At"])
+        writer.writerow(["ID", "Name", "Phone", "Age", "Camp Date", "Camp Area", "BP", "HR", "Weight", "Height", "Follow-up", "Product", "Product Name", "Amount", "Point", "Created By", "Created At"])
         surveys = await db.surveys.find(query, {"_id": 0}).to_list(10000)
         for s in surveys:
             # Handle legacy data and missing fields safely
@@ -1804,6 +1804,10 @@ async def export_reports(report_type: str = "surveys", start_date: Optional[str]
                 s.get("weight", ""),
                 s.get("height", ""),
                 s.get("follow_up_required", False),
+                s.get("purpose", ""),
+                s.get("purpose_name", ""),
+                s.get("purpose_amount", ""),
+                s.get("purpose_point", ""),
                 s.get("created_by_name", ""),
                 s.get("created_at", "")
             ])
