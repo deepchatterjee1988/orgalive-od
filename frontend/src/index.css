@@ -142,3 +142,13 @@ input:focus, textarea:focus, select:focus {
 [data-debug-wrapper="true"] {
     display: contents !important;
 }
+
+/* Hide Emergent branding badge */
+#emergent-badge,
+[id*="emergent-badge"],
+a[href*="emergent.sh"][style*="fixed"],
+a[href*="emergent.sh"][style*="position"] {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+}
