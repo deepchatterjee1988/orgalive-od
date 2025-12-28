@@ -1361,8 +1361,8 @@ class OrgaliveRegressionTester:
         return success_rate >= 70  # Consider 70%+ as passing for focused tests
 
 def main():
-    tester = HSO_API_Tester()
-    success = tester.run_all_tests()
+    tester = OrgaliveRegressionTester()
+    success = tester.run_comprehensive_regression_tests()
     return 0 if success else 1
 
 if __name__ == "__main__":
