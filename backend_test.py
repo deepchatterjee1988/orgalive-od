@@ -179,10 +179,13 @@ class OrgaliveRegressionTester:
             {"points": 10.25, "remark": "Test larger decimal"}
         ]
         
+        current_month = datetime.now().strftime("%Y-%m")
+        
         for case in test_cases:
             assign_data = {
                 "user_id": user_id,
                 "points": case["points"],
+                "month": current_month,
                 "remark": case["remark"]
             }
             
