@@ -24,6 +24,30 @@ const LoginPage = () => {
       const routes = { hso: "/hso", pod: "/pod", supervisor: "/supervisor", manager: "/manager", super_admin: "/admin" };
       navigate(routes[user.role] || "/");
     }
+    
+    // Hide Emergent branding badge
+    const hideBadge = () => {
+      const badge = document.getElementById('emergent-badge');
+      if (badge) {
+        badge.style.display = 'none';
+      }
+      document.querySelectorAll('a[href*="emergent.sh"]').forEach(el => {
+        if (el.style.position === 'fixed' || window.getComputedStyle(el).position === 'fixed') {
+          el.style.display = 'none';
+        }
+      });
+    };
+    hideBadge();
+    const timeoutId = setTimeout(hideBadge, 500);
+    const timeoutId2 = setTimeout(hideBadge, 1500);
+    const observer = new MutationObserver(hideBadge);
+    observer.observe(document.body, { childList: true, subtree: true });
+    
+    return () => {
+      clearTimeout(timeoutId);
+      clearTimeout(timeoutId2);
+      observer.disconnect();
+    };
   }, [user, navigate]);
 
   const handleLogin = async (e) => {
